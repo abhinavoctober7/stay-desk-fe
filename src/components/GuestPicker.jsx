@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { TextInput } from "./FormControls"
 import SecondaryButton from "./SecondaryButton"
 import ErrorMessage from "./ErrorMessage"
-import { api } from "../lib/api"
+import Spinner from "./Spinner"
+import { useLazySearchGuestsQuery, useCreateGuestMutation } from "../store/apiSlice"
 
 // Search-or-create guest picker — PRD.md §4.4 "Capture guest information and
 // contact details". Reusable wherever a reservation (or, later, Guest
@@ -13,11 +14,12 @@ export default function GuestPicker({ value, onSelect }) {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState([])
   const [open, setOpen] = useState(false)
-  const [searching, setSearching] = useState(false)
   const [creating, setCreating] = useState(false)
   const [newGuest, setNewGuest] = useState({ name: "", phone: "", email: "" })
   const [error, setError] = useState("")
   const rootRef = useRef(null)
+  const [searchGuests, { isFetching: searching }] = useLazySearchGuestsQuery()
+  const [createGuest, { isLoading: submittingGuest }] = useCreateGuestMutation()
 
   useEffect(() => {
     if (!open) return
@@ -33,16 +35,14 @@ export default function GuestPicker({ value, onSelect }) {
       setResults([])
       return
     }
-    setSearching(true)
     const handle = setTimeout(() => {
-      api
-        .searchGuests(query.trim())
-        .then(({ guests }) => setResults(guests))
+      searchGuests(query.trim())
+        .unwrap()
+        .then((data) => setResults(data.guests))
         .catch(() => setResults([]))
-        .finally(() => setSearching(false))
     }, 300)
     return () => clearTimeout(handle)
-  }, [query, open])
+  }, [query, open, searchGuests])
 
   const handleCreate = async () => {
     setError("")
@@ -50,9 +50,8 @@ export default function GuestPicker({ value, onSelect }) {
       setError("Enter a valid guest name.")
       return
     }
-    setSearching(true)
     try {
-      const { guest } = await api.createGuest(newGuest)
+      const { guest } = await createGuest(newGuest).unwrap()
       onSelect(guest)
       setCreating(false)
       setOpen(false)
@@ -60,8 +59,6 @@ export default function GuestPicker({ value, onSelect }) {
       setQuery("")
     } catch (err) {
       setError(err.message)
-    } finally {
-      setSearching(false)
     }
   }
 
@@ -157,10 +154,10 @@ export default function GuestPicker({ value, onSelect }) {
                 <button
                   type="button"
                   onClick={handleCreate}
-                  disabled={searching}
-                  className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={submittingGuest}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {searching ? "Creating…" : "Create & Select"}
+                  {submittingGuest ? <Spinner className="h-5 w-5" /> : "Create & Select"}
                 </button>
               </div>
             </div>

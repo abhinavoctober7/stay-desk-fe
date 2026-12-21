@@ -4,10 +4,13 @@ import { useState } from "react"
 // immediate-persist cards (Room Types, Rooms — each add/delete hits the API
 // right away, unlike Tax Configuration which is bundled into the page's
 // single Save). Wraps the create/remove call with loading + row-level error
-// state, calling `onChanged` after either succeeds so the parent can refetch.
-export function useCrudList({ onChanged }) {
+// state. `createFn`/`removeFn` are expected to be RTK Query mutation
+// triggers (`.unwrap()`ed) — their own tag invalidation refetches the list,
+// so this hook doesn't need to know how to reload anything itself.
+export function useCrudList() {
   const [adding, setAdding] = useState(false)
   const [rowError, setRowError] = useState("")
+  const [deletingId, setDeletingId] = useState(null)
 
   // `validate()` returns an error string to block the add (e.g. missing
   // required field), or null/undefined to proceed.
@@ -21,7 +24,6 @@ export function useCrudList({ onChanged }) {
     setAdding(true)
     try {
       await createFn()
-      await onChanged()
       return true
     } catch (err) {
       setRowError(err.message)
@@ -31,15 +33,17 @@ export function useCrudList({ onChanged }) {
     }
   }
 
-  async function handleDelete(removeFn) {
+  async function handleDelete(id, removeFn) {
     setRowError("")
+    setDeletingId(id)
     try {
       await removeFn()
-      await onChanged()
     } catch (err) {
       setRowError(err.message)
+    } finally {
+      setDeletingId(null)
     }
   }
 
-  return { adding, rowError, handleAdd, handleDelete }
+  return { adding, rowError, deletingId, handleAdd, handleDelete }
 }

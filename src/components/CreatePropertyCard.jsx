@@ -3,7 +3,7 @@ import Card from "./Card"
 import PrimaryButton from "./PrimaryButton"
 import ErrorMessage from "./ErrorMessage"
 import { TextInput } from "./FormControls"
-import { api } from "../lib/api"
+import { useCreatePropertyMutation } from "../store/apiSlice"
 
 // The empty-state form shown when a tenant has no properties yet — only
 // collects a name; everything else is filled in via Property Settings
@@ -11,8 +11,8 @@ import { api } from "../lib/api"
 // successful create so the parent can refresh its property list and select it.
 export default function CreatePropertyCard({ onCreated }) {
   const [name, setName] = useState("")
-  const [creating, setCreating] = useState(false)
   const [error, setError] = useState("")
+  const [createProperty, { isLoading: creating }] = useCreatePropertyMutation()
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -21,15 +21,12 @@ export default function CreatePropertyCard({ onCreated }) {
       setError("Enter a valid property name.")
       return
     }
-    setCreating(true)
     try {
-      const { property } = await api.createProperty({ name: name.trim() })
+      const { property } = await createProperty({ name: name.trim() }).unwrap()
       setName("")
       await onCreated(property.id)
     } catch (err) {
       setError(err.message)
-    } finally {
-      setCreating(false)
     }
   }
 
@@ -41,8 +38,8 @@ export default function CreatePropertyCard({ onCreated }) {
           <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="ABC Hotel" />
         </div>
         <ErrorMessage message={error} />
-        <PrimaryButton type="submit" disabled={creating} className="sm:w-48">
-          {creating ? "Creating…" : "Create Property"}
+        <PrimaryButton type="submit" loading={creating} className="sm:w-48">
+          Create Property
         </PrimaryButton>
       </form>
     </Card>

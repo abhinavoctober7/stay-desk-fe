@@ -5,24 +5,26 @@ import ErrorMessage from "./ErrorMessage"
 import EntityListRow from "./EntityListRow"
 import DashedAddButton from "./DashedAddButton"
 import { useCrudList } from "../lib/useCrudList"
-import { api } from "../lib/api"
+import { useCreateRoomTypeMutation, useDeleteRoomTypeMutation } from "../store/apiSlice"
 
 // Property Settings §6 "Room & room-type management" (PRD.md §4.8,
 // SCHEMA.md §7 `room_types`). Each add/delete hits the API immediately —
 // unlike Property Info/Tax/Cancellation, room types are their own
 // collection, not a field embedded in the Property document.
-export default function RoomTypesCard({ propertyId, roomTypes, loading, onChange }) {
+export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
   const [name, setName] = useState("")
   const [basePrice, setBasePrice] = useState("")
   const [maxOccupancy, setMaxOccupancy] = useState("")
   const [amenities, setAmenities] = useState("")
-  const { adding, rowError, handleAdd, handleDelete } = useCrudList({ onChanged: onChange })
+  const { adding, rowError, deletingId, handleAdd, handleDelete } = useCrudList()
+  const [createRoomType] = useCreateRoomTypeMutation()
+  const [deleteRoomType] = useDeleteRoomTypeMutation()
 
   const addRoomType = () =>
     handleAdd(
       () => (!name || name.trim().length < 2 ? "Enter a valid room type name." : null),
       async () => {
-        await api.createRoomType({
+        await createRoomType({
           propertyId,
           name: name.trim(),
           basePrice: basePrice === "" ? null : Number(basePrice),
@@ -31,7 +33,7 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading, onChange
             .split(",")
             .map((a) => a.trim())
             .filter(Boolean),
-        })
+        }).unwrap()
         setName("")
         setBasePrice("")
         setMaxOccupancy("")
@@ -55,7 +57,8 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading, onChange
                 roomType.maxOccupancy != null ? ` · Up to ${roomType.maxOccupancy} guests` : ""
               }${roomType.amenities?.length ? ` · ${roomType.amenities.join(", ")}` : ""}`}
               deleteLabel="Remove room type"
-              onDelete={() => handleDelete(() => api.deleteRoomType(roomType._id))}
+              deleting={deletingId === roomType._id}
+              onDelete={() => handleDelete(roomType._id, () => deleteRoomType(roomType._id).unwrap())}
             />
           ))
         )}
@@ -85,8 +88,8 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading, onChange
 
         {rowError && <ErrorMessage message={rowError} />}
 
-        <DashedAddButton onClick={addRoomType} disabled={adding}>
-          {adding ? "Adding…" : "+ Add Room Type"}
+        <DashedAddButton onClick={addRoomType} loading={adding}>
+          + Add Room Type
         </DashedAddButton>
       </div>
     </Card>

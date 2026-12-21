@@ -1,0 +1,236 @@
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000"
+
+const rawBaseQuery = fetchBaseQuery({ baseUrl: API_BASE_URL, credentials: "include" })
+
+// `.unwrap()` on a failed mutation/query throws the `error` object as-is,
+// which for fetchBaseQuery is `{status, data}` — not an `Error` with
+// `.message`. Every component across the app already does
+// `catch (err) { setError(err.message) }`; rather than touch every call
+// site, attach `.message` here once so that pattern keeps working verbatim.
+async function baseQueryWithNormalizedErrors(args, api, extraOptions) {
+  const result = await rawBaseQuery(args, api, extraOptions)
+  if (result.error) {
+    result.error.message = result.error.data?.error || "Something went wrong."
+  }
+  return result
+}
+
+// Single RTK Query slice for the whole STAY DESK API. `credentials: "include"`
+// is what makes the httpOnly session cookie round-trip between the Vite
+// dev server (localhost:5173) and this API (localhost:4000) — see
+// backend/README.md.
+export const apiSlice = createApi({
+  reducerPath: "api",
+  baseQuery: baseQueryWithNormalizedErrors,
+  tagTypes: ["Auth", "Property", "RoomType", "Room", "Guest", "Reservation"],
+  endpoints: (builder) => ({
+    // ───────────────────────── Auth ─────────────────────────
+    registerSendOtp: builder.mutation({
+      query: (body) => ({ url: "/api/auth/register/send-otp", method: "POST", body }),
+    }),
+    registerVerifyOtp: builder.mutation({
+      query: (body) => ({ url: "/api/auth/register/verify-otp", method: "POST", body }),
+      invalidatesTags: ["Auth"],
+    }),
+    loginSendOtp: builder.mutation({
+      query: (body) => ({ url: "/api/auth/login/send-otp", method: "POST", body }),
+    }),
+    loginVerifyOtp: builder.mutation({
+      query: (body) => ({ url: "/api/auth/login/verify-otp", method: "POST", body }),
+      invalidatesTags: ["Auth"],
+    }),
+    logout: builder.mutation({
+      query: () => ({ url: "/api/auth/logout", method: "POST" }),
+      invalidatesTags: ["Auth"],
+    }),
+    getMe: builder.query({
+      query: () => "/api/auth/me",
+      providesTags: ["Auth"],
+    }),
+
+    // ───────────────────────── Properties ─────────────────────────
+    listProperties: builder.query({
+      query: () => "/api/properties",
+      providesTags: (result) =>
+        result?.properties
+          ? [...result.properties.map((p) => ({ type: "Property", id: p._id })), { type: "Property", id: "LIST" }]
+          : [{ type: "Property", id: "LIST" }],
+    }),
+    getProperty: builder.query({
+      query: (id) => `/api/properties/${id}`,
+      providesTags: (result, error, id) => [{ type: "Property", id }],
+    }),
+    createProperty: builder.mutation({
+      query: (body) => ({ url: "/api/properties", method: "POST", body }),
+      invalidatesTags: [{ type: "Property", id: "LIST" }],
+    }),
+    updateProperty: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/properties/${id}`, method: "PATCH", body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Property", id },
+        { type: "Property", id: "LIST" },
+      ],
+    }),
+    uploadLogo: builder.mutation({
+      query: ({ id, file }) => {
+        const formData = new FormData()
+        formData.append("logo", file)
+        return { url: `/api/properties/${id}/logo`, method: "POST", body: formData }
+      },
+      invalidatesTags: (result, error, { id }) => [{ type: "Property", id }],
+    }),
+    removeLogo: builder.mutation({
+      query: (id) => ({ url: `/api/properties/${id}/logo`, method: "DELETE" }),
+      invalidatesTags: (result, error, id) => [{ type: "Property", id }],
+    }),
+
+    // ───────────────────────── Room Types ─────────────────────────
+    listRoomTypes: builder.query({
+      query: (propertyId) => ({ url: "/api/room-types", params: { propertyId } }),
+      providesTags: (result) =>
+        result?.roomTypes
+          ? [...result.roomTypes.map((rt) => ({ type: "RoomType", id: rt._id })), { type: "RoomType", id: "LIST" }]
+          : [{ type: "RoomType", id: "LIST" }],
+    }),
+    createRoomType: builder.mutation({
+      query: (body) => ({ url: "/api/room-types", method: "POST", body }),
+      invalidatesTags: [{ type: "RoomType", id: "LIST" }],
+    }),
+    deleteRoomType: builder.mutation({
+      query: (id) => ({ url: `/api/room-types/${id}`, method: "DELETE" }),
+      invalidatesTags: [{ type: "RoomType", id: "LIST" }],
+    }),
+
+    // ───────────────────────── Rooms ─────────────────────────
+    listRooms: builder.query({
+      query: (propertyId) => ({ url: "/api/rooms", params: { propertyId } }),
+      providesTags: (result) =>
+        result?.rooms
+          ? [...result.rooms.map((r) => ({ type: "Room", id: r._id })), { type: "Room", id: "LIST" }]
+          : [{ type: "Room", id: "LIST" }],
+    }),
+    createRoom: builder.mutation({
+      query: (body) => ({ url: "/api/rooms", method: "POST", body }),
+      invalidatesTags: [{ type: "Room", id: "LIST" }],
+    }),
+    deleteRoom: builder.mutation({
+      query: (id) => ({ url: `/api/rooms/${id}`, method: "DELETE" }),
+      invalidatesTags: [{ type: "Room", id: "LIST" }],
+    }),
+    updateRoomStatus: builder.mutation({
+      query: ({ id, housekeepingStatus }) => ({
+        url: `/api/rooms/${id}/status`,
+        method: "PATCH",
+        body: { housekeepingStatus },
+      }),
+      // Optimistically patch this room's status directly in the listRooms
+      // cache entry for `propertyId` (client-side only — not sent in the
+      // request body) instead of waiting on a round trip, rolling the patch
+      // back if the request fails. `propertyId` must match the arg the
+      // RoomStatus page's useListRoomsQuery(selectedId) was called with.
+      async onQueryStarted({ id, housekeepingStatus, propertyId }, { dispatch, queryFulfilled }) {
+        const patchResult = dispatch(
+          apiSlice.util.updateQueryData("listRooms", propertyId, (draft) => {
+            const room = draft.rooms?.find((r) => r._id === id)
+            if (room) room.housekeepingStatus = housekeepingStatus
+          })
+        )
+        try {
+          await queryFulfilled
+        } catch {
+          patchResult.undo()
+        }
+      },
+    }),
+
+    // ───────────────────────── Guests ─────────────────────────
+    searchGuests: builder.query({
+      query: (search) => ({ url: "/api/guests", params: { search: search ?? "" } }),
+      providesTags: [{ type: "Guest", id: "LIST" }],
+    }),
+    createGuest: builder.mutation({
+      query: (body) => ({ url: "/api/guests", method: "POST", body }),
+      invalidatesTags: [{ type: "Guest", id: "LIST" }],
+    }),
+
+    // ───────────────────────── Reservations ─────────────────────────
+    listReservations: builder.query({
+      query: ({ propertyId, status, search, from, to }) => ({
+        url: "/api/reservations",
+        params: { propertyId, status: status || undefined, search: search || undefined, from, to },
+      }),
+      providesTags: (result) =>
+        result?.reservations
+          ? [
+              ...result.reservations.map((r) => ({ type: "Reservation", id: r._id })),
+              { type: "Reservation", id: "LIST" },
+            ]
+          : [{ type: "Reservation", id: "LIST" }],
+    }),
+    getReservation: builder.query({
+      query: (id) => `/api/reservations/${id}`,
+      providesTags: (result, error, id) => [{ type: "Reservation", id }],
+    }),
+    createReservation: builder.mutation({
+      query: (body) => ({ url: "/api/reservations", method: "POST", body }),
+      invalidatesTags: [{ type: "Reservation", id: "LIST" }],
+    }),
+    cancelReservation: builder.mutation({
+      query: ({ id, reason }) => ({ url: `/api/reservations/${id}/cancel`, method: "PATCH", body: { reason } }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+      ],
+    }),
+    checkInReservation: builder.mutation({
+      query: (id) => ({ url: `/api/reservations/${id}/check-in`, method: "PATCH" }),
+      // Check-in/out also flip the room's housekeeping status server-side
+      // (PRD.md §4.2), so the Room Status board needs to refetch too.
+      invalidatesTags: (result, error, id) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+        { type: "Room", id: "LIST" },
+      ],
+    }),
+    checkOutReservation: builder.mutation({
+      query: (id) => ({ url: `/api/reservations/${id}/check-out`, method: "PATCH" }),
+      invalidatesTags: (result, error, id) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+        { type: "Room", id: "LIST" },
+      ],
+    }),
+  }),
+})
+
+export const {
+  useRegisterSendOtpMutation,
+  useRegisterVerifyOtpMutation,
+  useLoginSendOtpMutation,
+  useLoginVerifyOtpMutation,
+  useLogoutMutation,
+  useGetMeQuery,
+  useListPropertiesQuery,
+  useGetPropertyQuery,
+  useCreatePropertyMutation,
+  useUpdatePropertyMutation,
+  useUploadLogoMutation,
+  useRemoveLogoMutation,
+  useListRoomTypesQuery,
+  useCreateRoomTypeMutation,
+  useDeleteRoomTypeMutation,
+  useListRoomsQuery,
+  useCreateRoomMutation,
+  useDeleteRoomMutation,
+  useUpdateRoomStatusMutation,
+  useLazySearchGuestsQuery,
+  useCreateGuestMutation,
+  useListReservationsQuery,
+  useGetReservationQuery,
+  useCreateReservationMutation,
+  useCancelReservationMutation,
+  useCheckInReservationMutation,
+  useCheckOutReservationMutation,
+} = apiSlice

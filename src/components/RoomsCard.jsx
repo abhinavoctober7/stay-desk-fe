@@ -6,19 +6,21 @@ import ErrorMessage from "./ErrorMessage"
 import EntityListRow from "./EntityListRow"
 import DashedAddButton from "./DashedAddButton"
 import { useCrudList } from "../lib/useCrudList"
-import { api } from "../lib/api"
+import { useCreateRoomMutation, useDeleteRoomMutation } from "../store/apiSlice"
 
 // Property Settings §6 "Room & room-type management" (PRD.md §4.8,
 // SCHEMA.md §8 `rooms`). Requires at least one room type to exist first
 // (rooms reference a room type). Housekeeping status isn't editable here —
 // that's the Room Status module (PRD.md §4.2), not Property Settings.
-export default function RoomsCard({ propertyId, rooms, roomTypes, loading, onChange }) {
+export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
   const [roomNumber, setRoomNumber] = useState("")
   const [floor, setFloor] = useState("")
   const [capacity, setCapacity] = useState("")
   const [roomTypeId, setRoomTypeId] = useState("")
   const [amenities, setAmenities] = useState("")
-  const { adding, rowError, handleAdd, handleDelete } = useCrudList({ onChanged: onChange })
+  const { adding, rowError, deletingId, handleAdd, handleDelete } = useCrudList()
+  const [createRoom] = useCreateRoomMutation()
+  const [deleteRoom] = useDeleteRoomMutation()
 
   const roomTypeOptions = roomTypes.map((roomType) => ({ value: roomType._id, label: roomType.name }))
 
@@ -30,7 +32,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, onCha
         return null
       },
       async () => {
-        await api.createRoom({
+        await createRoom({
           propertyId,
           roomTypeId,
           roomNumber: roomNumber.trim(),
@@ -40,7 +42,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, onCha
             .split(",")
             .map((a) => a.trim())
             .filter(Boolean),
-        })
+        }).unwrap()
         setRoomNumber("")
         setFloor("")
         setCapacity("")
@@ -73,7 +75,8 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, onCha
                 room.capacity != null ? ` · ${room.capacity} guests` : ""
               }${room.amenities?.length ? ` · ${room.amenities.join(", ")}` : ""}`}
               deleteLabel="Remove room"
-              onDelete={() => handleDelete(() => api.deleteRoom(room._id))}
+              deleting={deletingId === room._id}
+              onDelete={() => handleDelete(room._id, () => deleteRoom(room._id).unwrap())}
             />
           ))
         )}
@@ -99,8 +102,8 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, onCha
 
         {rowError && <ErrorMessage message={rowError} />}
 
-        <DashedAddButton onClick={addRoom} disabled={adding}>
-          {adding ? "Adding…" : "+ Add Room"}
+        <DashedAddButton onClick={addRoom} loading={adding}>
+          + Add Room
         </DashedAddButton>
       </div>
     </Card>

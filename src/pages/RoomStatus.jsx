@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Card from "../components/Card"
 import Dropdown from "../components/Dropdown"
 import StatusBadge from "../components/StatusBadge"
 import SectionHeading from "../components/SectionHeading"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
-import { api } from "../lib/api"
+import Skeleton from "../components/Skeleton"
+import { useListRoomsQuery, useUpdateRoomStatusMutation } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 
 // PRD.md §4.2 Room Status Management. This page itself only does manual
@@ -56,31 +57,43 @@ function RoomCard({ room, onStatusChange }) {
   )
 }
 
+function RoomStatusSkeleton() {
+  return (
+    <>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-10 w-full" />
+        ))}
+      </div>
+      <div className="space-y-8">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div key={i}>
+            <Skeleton className="mb-3 h-4 w-32" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, j) => (
+                <Skeleton key={j} className="h-32 w-full" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 export default function RoomStatus() {
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
-  const [rooms, setRooms] = useState([])
-  const [loadingRooms, setLoadingRooms] = useState(true)
-  const [error, setError] = useState("")
-
   const [search, setSearch] = useState("")
   const [floorFilter, setFloorFilter] = useState("")
   const [roomTypeFilter, setRoomTypeFilter] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
 
-  useEffect(() => {
-    if (!selectedId) {
-      setRooms([])
-      setLoadingRooms(false)
-      return
-    }
-    setLoadingRooms(true)
-    setError("")
-    api
-      .listRooms(selectedId)
-      .then(({ rooms }) => setRooms(rooms))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoadingRooms(false))
-  }, [selectedId])
+  const { data: roomsData, isLoading: loadingRooms, isError: roomsFetchFailed } = useListRoomsQuery(selectedId, {
+    skip: !selectedId,
+  })
+  const [updateRoomStatus] = useUpdateRoomStatusMutation()
+  const rooms = roomsData?.rooms ?? []
+  const [error, setError] = useState("")
 
   const floorOptions = useMemo(() => {
     const floors = [...new Set(rooms.map((r) => r.floor).filter(Boolean))].sort()
@@ -118,17 +131,17 @@ export default function RoomStatus() {
   }, [filteredRooms])
 
   const handleStatusChange = async (roomId, housekeepingStatus) => {
-    const previous = rooms
-    setRooms((prev) => prev.map((room) => (room._id === roomId ? { ...room, housekeepingStatus } : room)))
+    setError("")
     try {
-      await api.updateRoomStatus(roomId, housekeepingStatus)
+      // onQueryStarted (apiSlice.js) optimistically patches the cache and
+      // rolls it back on failure — no local state to manage here.
+      await updateRoomStatus({ id: roomId, housekeepingStatus, propertyId: selectedId }).unwrap()
     } catch (err) {
-      setRooms(previous) // roll back the optimistic update
       setError(err.message)
     }
   }
 
-  if (propertiesLoading || loadingRooms) return null
+  if (propertiesLoading || loadingRooms) return <RoomStatusSkeleton />
 
   if (properties.length === 0) {
     return (
@@ -140,9 +153,9 @@ export default function RoomStatus() {
 
   return (
     <>
-      {error && (
+      {(error || roomsFetchFailed) && (
         <div className="mb-4">
-          <ErrorMessage message={error} />
+          <ErrorMessage message={error || "Couldn't load rooms."} />
         </div>
       )}
 

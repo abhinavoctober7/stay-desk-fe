@@ -5,9 +5,9 @@ import PhoneStep from "../../components/PhoneStep"
 import OtpStep from "../../components/OtpStep"
 import SecureFooter from "../../components/SecureFooter"
 import { patterns } from "../../lib/validators"
-import { api } from "../../lib/api"
 import { useAuth } from "../../lib/AuthContext"
 import { useOtpFlow, OTP_LENGTH } from "../../lib/useOtpFlow"
+import { useLoginSendOtpMutation, useLoginVerifyOtpMutation } from "../../store/apiSlice"
 
 const CHANNEL_LABEL = { whatsapp: "WhatsApp", sms: "SMS" }
 
@@ -20,6 +20,8 @@ export default function Login() {
   const [phone, setPhone] = useState("")
   const [error, setError] = useState("")
   const otpFlow = useOtpFlow()
+  const [loginSendOtp] = useLoginSendOtpMutation()
+  const [loginVerifyOtp] = useLoginVerifyOtpMutation()
 
   const phoneDigits = phone.replace(/\D/g, "")
 
@@ -30,7 +32,9 @@ export default function Login() {
       setError("Enter a valid phone number.")
       return
     }
-    const result = await otpFlow.requestOtp(selectedChannel, (channel) => api.loginSendOtp({ phone: phoneDigits, channel }))
+    const result = await otpFlow.requestOtp(selectedChannel, (channel) =>
+      loginSendOtp({ phone: phoneDigits, channel }).unwrap()
+    )
     if (result.ok) setStep("otp")
     else setError(result.error)
   }
@@ -42,7 +46,7 @@ export default function Login() {
       setError("Enter the complete 6-digit code.")
       return
     }
-    const result = await otpFlow.verifyOtp((code) => api.loginVerifyOtp({ phone: phoneDigits, otp: code }))
+    const result = await otpFlow.verifyOtp((code) => loginVerifyOtp({ phone: phoneDigits, otp: code }).unwrap())
     if (result.ok) {
       await refresh()
       navigate("/")

@@ -1,17 +1,33 @@
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState } from "react"
 import Form, { setPath } from "../components/Form"
 import PrimaryButton from "../components/PrimaryButton"
+import SecondaryButton from "../components/SecondaryButton"
 import ErrorMessage from "../components/ErrorMessage"
-import StatusMessage from "../components/StatusMessage"
+import Stepper from "../components/Stepper"
 import RoomTypesCard from "../components/RoomTypesCard"
 import RoomsCard from "../components/RoomsCard"
 import LogoCard from "../components/LogoCard"
 import TaxConfigurationCard from "../components/TaxConfigurationCard"
 import CreatePropertyCard from "../components/CreatePropertyCard"
+import Skeleton from "../components/Skeleton"
 import { validateForm } from "../lib/validators"
-import { api } from "../lib/api"
+import { useGetPropertyQuery, useUpdatePropertyMutation, useListRoomTypesQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 import { propertySettingsFormConfig, TAX_TYPE_OPTIONS } from "./propertySettingsFormConfig"
+
+// Wizard breakdown of PRD.md §4.8's ten items into five steps. Each entry's
+// index lines up with STEPS below; the strings are the `Form` section
+// titles (propertySettingsFormConfig.js) that belong to that step — Tax
+// Configuration and Rooms/Room Types aren't `Form` sections at all (they're
+// their own cards), so they're wired in directly by step index instead.
+const STEPS = ["Property Details", "Branding & Policy", "Tax & Invoicing", "Rooms", "Payments & Alerts"]
+const STEP_SECTION_TITLES = [
+  ["Property Information", "Address", "Check-in / Check-out"],
+  ["Branding", "Cancellation Policy"],
+  ["Invoice Configuration"],
+  [],
+  ["Payment Methods", "Notification Preferences"],
+]
 
 function valuesFromProperty(property) {
   return {
@@ -57,6 +73,18 @@ function valuesFromProperty(property) {
   }
 }
 
+// Which step (index into STEPS) a given `Form` field name's section belongs
+// to — used to jump validation failures into view instead of leaving them
+// highlighted on a step the user isn't looking at.
+function stepForField(fieldName) {
+  for (const section of propertySettingsFormConfig.sections) {
+    if (!section.fields.some((f) => f.name === fieldName)) continue
+    const stepIndex = STEP_SECTION_TITLES.findIndex((titles) => titles.includes(section.title))
+    if (stepIndex !== -1) return stepIndex
+  }
+  return 0
+}
+
 // Validates tax rows and coerces `rate` back to a Number for the API.
 // Returns { error } on the first bad row, or { value }.
 function sanitizeTaxConfig(taxConfig) {
@@ -71,6 +99,28 @@ function sanitizeTaxConfig(taxConfig) {
   return { value }
 }
 
+function PropertySettingsSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-[52px] w-full rounded-lg" />
+      <div className="rounded-lg border border-border bg-background p-5">
+        <Skeleton className="mb-4 h-4 w-48" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+      </div>
+      <Skeleton className="h-24 w-full rounded-lg" />
+      <Skeleton className="h-32 w-full rounded-lg" />
+      <Skeleton className="h-32 w-full rounded-lg" />
+      <div className="flex justify-end">
+        <Skeleton className="h-10 w-36" />
+      </div>
+    </div>
+  )
+}
+
 // Property Settings §1 "Property info & contact details", §2 "Check-in /
 // check-out timings", §4 "Tax configuration", §5 "Cancellation policy", §6
 // "Room & room-type management", §7 "Branding", §8 "Invoice configuration",
@@ -79,9 +129,10 @@ function sanitizeTaxConfig(taxConfig) {
 //
 // Room types/rooms (RoomTypesCard/RoomsCard) and the logo (LogoCard) are
 // separate from the Property document's own fields — each add/delete/upload
-// hits the API immediately via its own `onChange`/reload, independent of
-// this page's single "Save Changes" button (which only covers the fields in
-// `values`, e.g. name/address/tax/cancellationPolicy/primaryColor).
+// hits the API immediately (their RTK Query tag invalidation refetches the
+// relevant list on its own), independent of this page's single "Save
+// Changes" button (which only covers the fields in `values`, e.g.
+// name/address/tax/cancellationPolicy/primaryColor).
 //
 // PropertyContext's list is deliberately lean (name/status only, for the
 // sidebar switcher) — it never carries address/contact/tax fields. This page
@@ -90,58 +141,44 @@ function sanitizeTaxConfig(taxConfig) {
 export default function PropertySettings() {
   const { properties, selectedId, setSelectedId, loading: propertiesLoading, refresh } = useProperty()
   const [values, setValues] = useState(valuesFromProperty(null))
-  const [loadingProperty, setLoadingProperty] = useState(true)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState("")
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [step, setStep] = useState(0)
 
-  const [roomTypes, setRoomTypes] = useState([])
-  const [rooms, setRooms] = useState([])
-  const [loadingRooms, setLoadingRooms] = useState(true)
+  const { data: propertyData, isLoading: loadingProperty, isError: propertyFetchFailed } = useGetPropertyQuery(
+    selectedId,
+    { skip: !selectedId }
+  )
+  const [updateProperty, { isLoading: saving }] = useUpdatePropertyMutation()
 
-  const [logoUrl, setLogoUrl] = useState(null)
+  const { data: roomTypesData, isLoading: loadingRoomTypes } = useListRoomTypesQuery(selectedId, { skip: !selectedId })
+  const { data: roomsData, isLoading: loadingRooms } = useListRoomsQuery(selectedId, { skip: !selectedId })
+  const roomTypes = roomTypesData?.roomTypes ?? []
+  const rooms = roomsData?.rooms ?? []
+
+  const logoUrl = propertyData?.property?.branding?.logoUrl ?? null
+
+  // Seed the editable form from the fetched property only when the property
+  // itself changes (switching selectedId) — not on every background refetch
+  // of the SAME property (e.g. the one triggered by this page's own Save),
+  // which would otherwise clobber in-progress edits.
+  const lastAppliedPropertyId = useRef(null)
+  useEffect(() => {
+    const property = propertyData?.property
+    if (!property || lastAppliedPropertyId.current === property._id) return
+    lastAppliedPropertyId.current = property._id
+    setValues(valuesFromProperty(property))
+    setErrors({})
+    setFormError("")
+    setStep(0)
+  }, [propertyData])
 
   useEffect(() => {
-    if (!selectedId) {
-      setLoadingProperty(false)
-      return
-    }
-    setLoadingProperty(true)
-    api
-      .getProperty(selectedId)
-      .then(({ property }) => {
-        setValues(valuesFromProperty(property))
-        setLogoUrl(property.branding?.logoUrl ?? null)
-        setErrors({})
-        setFormError("")
-        setSaved(false)
-      })
-      .catch((err) => setFormError(err.message))
-      .finally(() => setLoadingProperty(false))
-  }, [selectedId])
-
-  const reloadRoomsData = useCallback(async () => {
-    if (!selectedId) {
-      setRoomTypes([])
-      setRooms([])
-      return
-    }
-    const [roomTypesRes, roomsRes] = await Promise.all([api.listRoomTypes(selectedId), api.listRooms(selectedId)])
-    setRoomTypes(roomTypesRes.roomTypes)
-    setRooms(roomsRes.rooms)
-  }, [selectedId])
-
-  useEffect(() => {
-    setLoadingRooms(true)
-    reloadRoomsData()
-      .catch((err) => setFormError(err.message))
-      .finally(() => setLoadingRooms(false))
-  }, [reloadRoomsData])
+    if (propertyFetchFailed) setFormError("Couldn't load this property.")
+  }, [propertyFetchFailed])
 
   const handleChange = (path, value) => {
     setValues((v) => setPath(v, path, value))
-    setSaved(false)
     setErrors((prev) => {
       if (!prev[path]) return prev
       const { [path]: _removed, ...rest } = prev
@@ -151,12 +188,10 @@ export default function PropertySettings() {
 
   const addTaxRow = () => {
     setValues((v) => ({ ...v, taxConfig: [...v.taxConfig, { name: "", rate: "", type: "percentage" }] }))
-    setSaved(false)
   }
 
   const removeTaxRow = (index) => {
     setValues((v) => ({ ...v, taxConfig: v.taxConfig.filter((_, i) => i !== index) }))
-    setSaved(false)
   }
 
   const updateTaxRow = (index, field, value) => {
@@ -164,7 +199,6 @@ export default function PropertySettings() {
       ...v,
       taxConfig: v.taxConfig.map((tax, i) => (i === index ? { ...tax, [field]: value } : tax)),
     }))
-    setSaved(false)
   }
 
   const handleSave = async () => {
@@ -172,30 +206,32 @@ export default function PropertySettings() {
     setErrors(found)
     if (Object.keys(found).length > 0) {
       setFormError("Please fix the highlighted fields before saving.")
+      setStep(stepForField(Object.keys(found)[0]))
       return
     }
 
     const taxResult = sanitizeTaxConfig(values.taxConfig)
     if (taxResult.error) {
       setFormError(taxResult.error)
+      setStep(2) // "Tax & Invoicing"
       return
     }
 
     setFormError("")
-    setSaving(true)
     try {
-      const { property } = await api.updateProperty(selectedId, { ...values, taxConfig: taxResult.value })
+      const { property } = await updateProperty({ id: selectedId, ...values, taxConfig: taxResult.value }).unwrap()
       setValues(valuesFromProperty(property))
-      await refresh() // sidebar switcher label may have changed (property name)
-      setSaved(true)
+      // Behaves like "Next" on success — advances to the following step (a
+      // no-op clamp if already on the last one). No separate "Saved"
+      // message; arriving at the next step (or staying put on an error
+      // below) is the confirmation.
+      setStep((s) => Math.min(STEPS.length - 1, s + 1))
     } catch (err) {
       setFormError(err.message)
-    } finally {
-      setSaving(false)
     }
   }
 
-  if (propertiesLoading || loadingProperty) return null
+  if (propertiesLoading || loadingProperty) return <PropertySettingsSkeleton />
 
   if (properties.length === 0) {
     return (
@@ -208,8 +244,14 @@ export default function PropertySettings() {
     )
   }
 
+  const stepFormConfig = {
+    sections: propertySettingsFormConfig.sections.filter((s) => STEP_SECTION_TITLES[step].includes(s.title)),
+  }
+
   return (
     <>
+      <Stepper steps={STEPS} currentStep={step} onStepClick={setStep} />
+
       {formError && (
         <div className="mb-4">
           <ErrorMessage message={formError} />
@@ -217,25 +259,41 @@ export default function PropertySettings() {
       )}
 
       <div className="space-y-4">
-        <Form config={propertySettingsFormConfig} values={values} onChange={handleChange} errors={errors} />
+        {stepFormConfig.sections.length > 0 && (
+          <Form config={stepFormConfig} values={values} onChange={handleChange} errors={errors} />
+        )}
 
-        <LogoCard propertyId={selectedId} logoUrl={logoUrl} onChange={setLogoUrl} />
+        {step === 1 && <LogoCard propertyId={selectedId} logoUrl={logoUrl} />}
 
-        <TaxConfigurationCard
-          taxConfig={values.taxConfig}
-          taxTypeOptions={TAX_TYPE_OPTIONS}
-          onAddRow={addTaxRow}
-          onRemoveRow={removeTaxRow}
-          onUpdateRow={updateTaxRow}
-        />
+        {step === 2 && (
+          <TaxConfigurationCard
+            taxConfig={values.taxConfig}
+            taxTypeOptions={TAX_TYPE_OPTIONS}
+            onAddRow={addTaxRow}
+            onRemoveRow={removeTaxRow}
+            onUpdateRow={updateTaxRow}
+          />
+        )}
 
-        <RoomTypesCard propertyId={selectedId} roomTypes={roomTypes} loading={loadingRooms} onChange={reloadRoomsData} />
-        <RoomsCard propertyId={selectedId} rooms={rooms} roomTypes={roomTypes} loading={loadingRooms} onChange={reloadRoomsData} />
+        {step === 3 && (
+          <>
+            <RoomTypesCard propertyId={selectedId} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
+            <RoomsCard propertyId={selectedId} rooms={rooms} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
+          </>
+        )}
 
-        <div className="flex items-center justify-end gap-3">
-          {saved && <StatusMessage tone="success">Saved</StatusMessage>}
-          <PrimaryButton type="button" onClick={handleSave} disabled={saving} className="sm:w-48">
-            {saving ? "Saving…" : "Save Changes"}
+        <div className="flex items-center justify-between gap-3">
+          <SecondaryButton
+            type="button"
+            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            disabled={step === 0}
+            className="!w-auto shrink-0 px-5"
+          >
+            Back
+          </SecondaryButton>
+
+          <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-6">
+            {step < STEPS.length - 1 ? "Save & Continue" : "Save Changes"}
           </PrimaryButton>
         </div>
       </div>

@@ -11,9 +11,9 @@ import { WhatsAppIcon, MessageIcon } from "../../components/icons"
 import { getPath } from "../../lib/objectPath"
 import { validateForm } from "../../lib/validators"
 import { tenantRegisterFormConfig } from "./tenantRegisterFormConfig"
-import { api } from "../../lib/api"
 import { useAuth } from "../../lib/AuthContext"
 import { useOtpFlow, OTP_LENGTH } from "../../lib/useOtpFlow"
+import { useRegisterSendOtpMutation, useRegisterVerifyOtpMutation } from "../../store/apiSlice"
 
 const CHANNEL_LABEL = { whatsapp: "WhatsApp", sms: "SMS" }
 
@@ -26,6 +26,8 @@ export default function TenantRegister() {
   const [formError, setFormError] = useState("")
   const [otpError, setOtpError] = useState("")
   const otpFlow = useOtpFlow()
+  const [registerSendOtp] = useRegisterSendOtpMutation()
+  const [registerVerifyOtp] = useRegisterVerifyOtpMutation()
 
   const handleChange = (path, value) => {
     setTenant((t) => setPath(t, path, value))
@@ -47,12 +49,12 @@ export default function TenantRegister() {
 
     setFormError("")
     const result = await otpFlow.requestOtp(selectedChannel, (channel) =>
-      api.registerSendOtp({
+      registerSendOtp({
         ownerName: getPath(tenant, "ownerName"),
         name: getPath(tenant, "name"),
         contactPhone: getPath(tenant, "contactPhone"),
         channel,
-      })
+      }).unwrap()
     )
     if (result.ok) setStep("otp")
     else setFormError(result.error)
@@ -66,12 +68,12 @@ export default function TenantRegister() {
       return
     }
     const result = await otpFlow.verifyOtp((code) =>
-      api.registerVerifyOtp({
+      registerVerifyOtp({
         ownerName: getPath(tenant, "ownerName"),
         name: getPath(tenant, "name"),
         contactPhone: getPath(tenant, "contactPhone"),
         otp: code,
-      })
+      }).unwrap()
     )
     if (result.ok) {
       await refresh()
@@ -177,13 +179,23 @@ export default function TenantRegister() {
         footer={
           <div className="flex flex-col items-center gap-3">
             <div className="w-full space-y-2.5 sm:w-72">
-              <PrimaryButton type="button" onClick={() => sendOtp("whatsapp")} disabled={otpFlow.isSendingOtp}>
+              <PrimaryButton
+                type="button"
+                onClick={() => sendOtp("whatsapp")}
+                loading={otpFlow.isSendingOtp && otpFlow.channel === "whatsapp"}
+                disabled={otpFlow.isSendingOtp}
+              >
                 <WhatsAppIcon className="h-4 w-4" />
-                {otpFlow.isSendingOtp && otpFlow.channel === "whatsapp" ? "Sending…" : "Send OTP on WhatsApp"}
+                Send OTP on WhatsApp
               </PrimaryButton>
-              <SecondaryButton type="button" onClick={() => sendOtp("sms")} disabled={otpFlow.isSendingOtp}>
+              <SecondaryButton
+                type="button"
+                onClick={() => sendOtp("sms")}
+                loading={otpFlow.isSendingOtp && otpFlow.channel === "sms"}
+                disabled={otpFlow.isSendingOtp}
+              >
                 <MessageIcon className="h-4 w-4" />
-                {otpFlow.isSendingOtp && otpFlow.channel === "sms" ? "Sending…" : "Send via SMS (Text)"}
+                Send via SMS (Text)
               </SecondaryButton>
             </div>
             <p className="text-sm text-muted">

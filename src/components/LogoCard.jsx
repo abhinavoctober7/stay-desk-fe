@@ -2,19 +2,22 @@ import { useRef, useState } from "react"
 import Card from "./Card"
 import SecondaryButton from "./SecondaryButton"
 import ErrorMessage from "./ErrorMessage"
-import { api } from "../lib/api"
+import Spinner from "./Spinner"
+import { useUploadLogoMutation, useRemoveLogoMutation } from "../store/apiSlice"
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000"
 
 // Property Settings §7 "Branding" (logo half — the primary color half lives
 // in propertySettingsFormConfig.js). Upload/remove hit the API immediately,
 // like Room Types/Rooms — the logo is a file on disk, not a Property field
-// covered by the bundled "Save Changes" action.
-export default function LogoCard({ propertyId, logoUrl, onChange }) {
+// covered by the bundled "Save Changes" action. `logoUrl` comes from the
+// parent's getProperty query; upload/remove invalidate that query's tag, so
+// the new logo flows back down without this component managing its own copy.
+export default function LogoCard({ propertyId, logoUrl }) {
   const fileInputRef = useRef(null)
-  const [uploading, setUploading] = useState(false)
-  const [removing, setRemoving] = useState(false)
   const [error, setError] = useState("")
+  const [uploadLogo, { isLoading: uploading }] = useUploadLogoMutation()
+  const [removeLogo, { isLoading: removing }] = useRemoveLogoMutation()
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0]
@@ -22,27 +25,19 @@ export default function LogoCard({ propertyId, logoUrl, onChange }) {
     if (!file) return
 
     setError("")
-    setUploading(true)
     try {
-      const { property } = await api.uploadLogo(propertyId, file)
-      onChange(property.branding?.logoUrl ?? null)
+      await uploadLogo({ id: propertyId, file }).unwrap()
     } catch (err) {
       setError(err.message)
-    } finally {
-      setUploading(false)
     }
   }
 
   const handleRemove = async () => {
     setError("")
-    setRemoving(true)
     try {
-      await api.removeLogo(propertyId)
-      onChange(null)
+      await removeLogo(propertyId).unwrap()
     } catch (err) {
       setError(err.message)
-    } finally {
-      setRemoving(false)
     }
   }
 
@@ -66,17 +61,17 @@ export default function LogoCard({ propertyId, logoUrl, onChange }) {
             onChange={handleFileChange}
           />
           <div className="flex gap-2">
-            <SecondaryButton type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading} className="!w-auto px-4">
-              {uploading ? "Uploading…" : logoUrl ? "Replace Logo" : "Upload Logo"}
+            <SecondaryButton type="button" onClick={() => fileInputRef.current?.click()} loading={uploading} disabled={removing} className="!w-auto px-4">
+              {logoUrl ? "Replace Logo" : "Upload Logo"}
             </SecondaryButton>
             {logoUrl && (
               <button
                 type="button"
                 onClick={handleRemove}
-                disabled={removing}
-                className="rounded-md px-3 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={removing || uploading}
+                className="flex items-center justify-center gap-2 rounded-md px-3 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {removing ? "Removing…" : "Remove"}
+                {removing ? <Spinner className="h-5 w-5" /> : "Remove"}
               </button>
             )}
           </div>

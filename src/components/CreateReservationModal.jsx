@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Modal from "./Modal"
 import GuestPicker from "./GuestPicker"
 import DatePicker from "./DatePicker"
@@ -9,7 +9,7 @@ import DashedAddButton from "./DashedAddButton"
 import ErrorMessage from "./ErrorMessage"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
-import { api } from "../lib/api"
+import { useGetPropertyQuery, useCreateReservationMutation } from "../store/apiSlice"
 import { addDays, nightsBetween } from "../lib/date"
 
 function emptyRow() {
@@ -26,16 +26,11 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [checkOutDate, setCheckOutDate] = useState("")
   const [roomRows, setRoomRows] = useState([emptyRow()])
   const [advancePaid, setAdvancePaid] = useState("")
-  const [taxConfig, setTaxConfig] = useState([])
   const [error, setError] = useState("")
-  const [submitting, setSubmitting] = useState(false)
+  const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
 
-  useEffect(() => {
-    api
-      .getProperty(propertyId)
-      .then(({ property }) => setTaxConfig(property.taxConfig ?? []))
-      .catch(() => {})
-  }, [propertyId])
+  const { data: propertyData } = useGetPropertyQuery(propertyId, { skip: !propertyId })
+  const taxConfig = propertyData?.property?.taxConfig ?? []
 
   const roomOptions = rooms.map((room) => ({
     value: room._id,
@@ -66,21 +61,18 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       return setError("Enter a valid nightly rate for every room.")
     }
 
-    setSubmitting(true)
     try {
-      const { reservation } = await api.createReservation({
+      const { reservation } = await createReservation({
         propertyId,
         guestId: guest._id,
         checkInDate,
         checkOutDate,
         rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
         advancePaid: advancePaid === "" ? 0 : Number(advancePaid),
-      })
+      }).unwrap()
       onCreated(reservation)
     } catch (err) {
       setError(err.message)
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -90,11 +82,11 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-3">
-          <SecondaryButton type="button" onClick={onClose} className="w-auto px-5">
+          <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
             Cancel
           </SecondaryButton>
-          <PrimaryButton type="button" onClick={handleSubmit} disabled={submitting} className="w-auto px-5">
-            {submitting ? "Creating…" : "Create Reservation"}
+          <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
+            Create Reservation
           </PrimaryButton>
         </div>
       }

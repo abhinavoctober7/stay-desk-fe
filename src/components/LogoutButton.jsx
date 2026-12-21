@@ -17,8 +17,8 @@ export default function LogoutButton() {
   }
 
   return (
-    <SecondaryButton onClick={handleLogout} disabled={isLoading}>
-      {isLoading ? "Signing Out…" : "Sign Out"}
+    <SecondaryButton onClick={handleLogout} loading={isLoading}>
+      Sign Out
     </SecondaryButton>
   )
 }

@@ -1,9 +1,14 @@
 import { configureStore } from "@reduxjs/toolkit"
+import { setupListeners } from "@reduxjs/toolkit/query"
+import { apiSlice } from "./apiSlice"
+import { toastMiddleware } from "./toastMiddleware"
 
-// Root store. Feature slices (auth, tenant context, reservations, …) attach
-// here as the corresponding backend modules come online. A plain pass-through
-// reducer stands in until the first real slice lands — an empty `{}` reducer
-// map makes Redux warn on every dispatch.
 export const store = configureStore({
-  reducer: (state = {}) => state,
+  reducer: {
+    [apiSlice.reducerPath]: apiSlice.reducer,
+  },
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(apiSlice.middleware, toastMiddleware),
 })
+
+// Enables refetchOnFocus/refetchOnReconnect behavior for RTK Query hooks.
+setupListeners(store.dispatch)

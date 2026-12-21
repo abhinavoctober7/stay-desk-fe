@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Card from "../components/Card"
 import Dropdown from "../components/Dropdown"
 import { TextInput } from "../components/FormControls"
@@ -7,7 +7,8 @@ import ReservationRow from "../components/ReservationRow"
 import SectionHeading from "../components/SectionHeading"
 import CreateReservationModal from "../components/CreateReservationModal"
 import ReservationDetailModal from "../components/ReservationDetailModal"
-import { api } from "../lib/api"
+import Skeleton from "../components/Skeleton"
+import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 import { formatGroupHeading } from "../lib/date"
 
@@ -19,19 +20,52 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
 ]
 
+function ReservationsSkeleton() {
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Skeleton className="h-10 min-w-[220px] flex-1" />
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="ml-auto h-10 w-36" />
+      </div>
+      <div className="flex flex-col gap-6">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i}>
+            <Skeleton className="mb-3 h-4 w-40" />
+            <div className="flex flex-col gap-2.5">
+              {Array.from({ length: 3 }).map((_, j) => (
+                <Skeleton key={j} className="h-16 w-full" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 // PRD.md §4.4 Reservations Management.
 export default function Reservations() {
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
-  const [reservations, setReservations] = useState([])
-  const [rooms, setRooms] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
-
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
 
   const [showCreate, setShowCreate] = useState(false)
   const [selectedReservation, setSelectedReservation] = useState(null)
+
+  const {
+    data: reservationsData,
+    isLoading: loadingReservations,
+    isError: reservationsFetchFailed,
+  } = useListReservationsQuery(
+    { propertyId: selectedId, status: statusFilter, search },
+    { skip: !selectedId }
+  )
+  const { data: roomsData, isLoading: loadingRooms } = useListRoomsQuery(selectedId, { skip: !selectedId })
+  const reservations = reservationsData?.reservations ?? []
+  const rooms = roomsData?.rooms ?? []
+  const loading = loadingReservations || loadingRooms
+  const error = reservationsFetchFailed ? "Couldn't load reservations." : ""
 
   // Grouped by check-in date (backend already sorts `reservations` by
   // checkInDate desc) so the list reads as "who's arriving when" rather than
@@ -46,29 +80,7 @@ export default function Reservations() {
     return [...groups.entries()]
   }, [reservations])
 
-  const reload = useCallback(async () => {
-    if (!selectedId) {
-      setReservations([])
-      setRooms([])
-      return
-    }
-    const [reservationsRes, roomsRes] = await Promise.all([
-      api.listReservations(selectedId, { status: statusFilter || undefined, search: search || undefined }),
-      api.listRooms(selectedId),
-    ])
-    setReservations(reservationsRes.reservations)
-    setRooms(roomsRes.rooms)
-  }, [selectedId, statusFilter, search])
-
-  useEffect(() => {
-    setLoading(true)
-    setError("")
-    reload()
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [reload])
-
-  if (propertiesLoading || loading) return null
+  if (propertiesLoading || loading) return <ReservationsSkeleton />
 
   if (properties.length === 0) {
     return (
@@ -140,10 +152,7 @@ export default function Reservations() {
           propertyId={selectedId}
           rooms={rooms}
           onClose={() => setShowCreate(false)}
-          onCreated={() => {
-            setShowCreate(false)
-            reload()
-          }}
+          onCreated={() => setShowCreate(false)}
         />
       )}
 
@@ -151,10 +160,7 @@ export default function Reservations() {
         <ReservationDetailModal
           reservation={selectedReservation}
           onClose={() => setSelectedReservation(null)}
-          onChanged={(updated) => {
-            setSelectedReservation(updated)
-            reload()
-          }}
+          onChanged={(updated) => setSelectedReservation(updated)}
         />
       )}
     </>

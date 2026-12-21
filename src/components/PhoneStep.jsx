@@ -23,14 +23,14 @@ export default function PhoneStep({ phone, onPhoneChange, error, channel, isSend
       <ErrorMessage message={error} />
 
       <div className="space-y-2.5">
-        <PrimaryButton type="submit" disabled={isSendingOtp}>
+        <PrimaryButton type="submit" loading={isSendingOtp && channel === "whatsapp"} disabled={isSendingOtp}>
           <WhatsAppIcon className="h-4 w-4" />
-          {isSendingOtp && channel === "whatsapp" ? "Sending…" : "Send OTP on WhatsApp"}
+          Send OTP on WhatsApp
         </PrimaryButton>
 
-        <SecondaryButton type="button" onClick={() => onSend("sms")} disabled={isSendingOtp}>
+        <SecondaryButton type="button" onClick={() => onSend("sms")} loading={isSendingOtp && channel === "sms"} disabled={isSendingOtp}>
           <MessageIcon className="h-4 w-4" />
-          {isSendingOtp && channel === "sms" ? "Sending…" : "Send via SMS (Text)"}
+          Send via SMS (Text)
         </SecondaryButton>
       </div>
     </form>

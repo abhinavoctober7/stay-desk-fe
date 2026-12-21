@@ -16,14 +16,13 @@ export default function OtpStep({
   onResend,
   cooldown = 0,
   verifyLabel = "Verify & Sign in",
-  verifyingLabel = "Verifying…",
 }) {
   return (
     <form onSubmit={onVerify} className="space-y-5">
       <OTPInput otp={otp} setOtp={setOtp} />
       <ErrorMessage message={error} />
-      <PrimaryButton type="submit" disabled={isVerifyingOtp || isSendingOtp}>
-        {isVerifyingOtp ? verifyingLabel : verifyLabel}
+      <PrimaryButton type="submit" loading={isVerifyingOtp} disabled={isVerifyingOtp || isSendingOtp}>
+        {verifyLabel}
       </PrimaryButton>
 
       <OtpActions

@@ -3,8 +3,13 @@ import Modal from "./Modal"
 import StatusBadge from "./StatusBadge"
 import ErrorMessage from "./ErrorMessage"
 import SecondaryButton from "./SecondaryButton"
+import Spinner from "./Spinner"
 import { TextArea } from "./FormControls"
-import { api } from "../lib/api"
+import {
+  useCancelReservationMutation,
+  useCheckInReservationMutation,
+  useCheckOutReservationMutation,
+} from "../store/apiSlice"
 import { formatDisplayDate } from "../lib/date"
 
 function formatDateTime(value) {
@@ -21,48 +26,42 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState("")
   const [error, setError] = useState("")
-  const [submitting, setSubmitting] = useState(false)
+  const [cancelReservation, { isLoading: isCancelSubmitting }] = useCancelReservationMutation()
+  const [checkInReservation, { isLoading: checkingIn }] = useCheckInReservationMutation()
+  const [checkOutReservation, { isLoading: checkingOut }] = useCheckOutReservationMutation()
+  const submitting = isCancelSubmitting || checkingIn || checkingOut
 
   const canCancel = reservation.status === "confirmed"
   const canCheckIn = reservation.status === "confirmed"
   const canCheckOut = reservation.status === "checked_in"
 
   const handleCancel = async () => {
-    setSubmitting(true)
     setError("")
     try {
-      const { reservation: updated } = await api.cancelReservation(reservation._id, reason.trim() || null)
+      const { reservation: updated } = await cancelReservation({ id: reservation._id, reason: reason.trim() || null }).unwrap()
       onChanged(updated)
     } catch (err) {
       setError(err.message)
-    } finally {
-      setSubmitting(false)
     }
   }
 
   const handleCheckIn = async () => {
-    setSubmitting(true)
     setError("")
     try {
-      const { reservation: updated } = await api.checkInReservation(reservation._id)
+      const { reservation: updated } = await checkInReservation(reservation._id).unwrap()
       onChanged(updated)
     } catch (err) {
       setError(err.message)
-    } finally {
-      setSubmitting(false)
     }
   }
 
   const handleCheckOut = async () => {
-    setSubmitting(true)
     setError("")
     try {
-      const { reservation: updated } = await api.checkOutReservation(reservation._id)
+      const { reservation: updated } = await checkOutReservation(reservation._id).unwrap()
       onChanged(updated)
     } catch (err) {
       setError(err.message)
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -155,9 +154,9 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
                     type="button"
                     onClick={handleCheckIn}
                     disabled={submitting}
-                    className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {submitting ? "Checking in…" : "Check In"}
+                    {submitting ? <Spinner className="h-5 w-5" /> : "Check In"}
                   </button>
                 )}
                 {canCheckOut && (
@@ -165,9 +164,9 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
                     type="button"
                     onClick={handleCheckOut}
                     disabled={submitting}
-                    className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {submitting ? "Checking out…" : "Check Out"}
+                    {submitting ? <Spinner className="h-5 w-5" /> : "Check Out"}
                   </button>
                 )}
                 {canCancel && (
@@ -192,7 +191,7 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
                 />
                 {error && <ErrorMessage message={error} />}
                 <div className="flex gap-3">
-                  <SecondaryButton type="button" onClick={() => setCancelling(false)} className="w-auto px-4">
+                  <SecondaryButton type="button" onClick={() => setCancelling(false)} className="!w-auto px-4">
                     Back
                   </SecondaryButton>
                   <button
@@ -201,7 +200,7 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
                     disabled={submitting}
                     className="flex items-center justify-center gap-2 rounded-lg bg-danger px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-danger-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {submitting ? "Cancelling…" : "Confirm Cancellation"}
+                    {submitting ? <Spinner className="h-5 w-5" /> : "Confirm Cancellation"}
                   </button>
                 </div>
               </div>
