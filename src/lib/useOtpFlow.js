@@ -3,6 +3,11 @@ import { useEffect, useState } from "react"
 export const OTP_LENGTH = 6
 const RESEND_COOLDOWN = 60 // seconds before a resend is allowed
 
+// TEMP: no real WhatsApp/SMS provider wired up yet, so the backend issues
+// this fixed code for every phone/purpose (see backend/src/lib/otp.js) — the
+// OTP boxes start pre-filled with it so no one has to go look it up.
+const HARDCODED_OTP = "123456".split("")
+
 // Shared OTP-flow state (Login.jsx and TenantRegister.jsx were previously
 // duplicating all of this verbatim): the digit array, channel, resend
 // cooldown timer, and in-flight flags. Validation and error-message state
@@ -13,7 +18,7 @@ const RESEND_COOLDOWN = 60 // seconds before a resend is allowed
 // loading state and turning a thrown error into a `{ ok: false, error }`
 // result so callers don't need their own try/catch.
 export function useOtpFlow() {
-  const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(""))
+  const [otp, setOtp] = useState(HARDCODED_OTP)
   const [channel, setChannel] = useState("whatsapp")
   const [cooldown, setCooldown] = useState(0)
   const [isSendingOtp, setIsSendingOtp] = useState(false)
@@ -54,7 +59,7 @@ export function useOtpFlow() {
   }
 
   function resetOtp() {
-    setOtp(Array(OTP_LENGTH).fill(""))
+    setOtp(HARDCODED_OTP)
   }
 
   return { otp, setOtp, otpValue, channel, cooldown, isSendingOtp, isVerifyingOtp, requestOtp, verifyOtp, resetOtp }
