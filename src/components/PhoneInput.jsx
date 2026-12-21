@@ -1,0 +1,37 @@
+// Formatted phone entry: fixed "+91" prefix, digits grouped as "90482-39489".
+export default function PhoneInput({ value, onChange, prefix = "+91", maxLength = 10, placeholder = "Phone number" }) {
+  const digits = String(value || "").replace(/\D/g, "").slice(0, maxLength)
+  const formatted = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits
+
+  const handleChange = (e) => {
+    onChange(e.target.value.replace(/\D/g, "").slice(0, maxLength))
+  }
+
+  return (
+    <div className="flex items-center rounded-md border border-border bg-input-bg transition-colors hover:border-border-hover focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30">
+      <span className="pl-3.5 text-[15px] font-medium text-foreground">{prefix}</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="tel"
+        value={formatted}
+        placeholder={placeholder}
+        maxLength={maxLength + 1} // digits + hyphen
+        onBeforeInput={(e) => {
+          if (e.data && /\D/.test(e.data)) e.preventDefault()
+        }}
+        onKeyDown={(e) => {
+          const allowed = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Home", "End"]
+          if (allowed.includes(e.key)) return
+          if (!/^\d$/.test(e.key)) e.preventDefault()
+        }}
+        onPaste={(e) => {
+          e.preventDefault()
+          onChange(e.clipboardData.getData("text").replace(/\D/g, "").slice(0, maxLength))
+        }}
+        onChange={handleChange}
+        className="w-full bg-transparent px-3 py-2.5 text-xl font-bold tracking-[0.1em] text-foreground placeholder-placeholder outline-none placeholder:font-normal placeholder:tracking-normal"
+      />
+    </div>
+  )
+}

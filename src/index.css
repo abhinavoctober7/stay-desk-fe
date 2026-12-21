@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+/* ── Geist Sans / Geist Mono — self-hosted, variable fonts ───────────── */
+@font-face {
+  font-family: "Geist Sans";
+  src: url("./assets/fonts/Geist-Variable.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./assets/fonts/GeistMono-Variable.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ── STAY DESK theme tokens — see THEME.md at the project root ───────── */
+:root {
+  --background: #1a1a18; /* app shell background */
+  --surface: #30302e; /* cards / panels */
+  --surface-2: #1f1e1d; /* sidebar / elevated dark */
+  --nav-surface: #262624; /* sidebar active row / dropdown menu / pill bg */
+  --border: #3e3e3a;
+  --border-strong: #48473f;
+  --border-hover: #55544d;
+  --foreground: #f5f4ee; /* primary text */
+  --muted: #8c8a80; /* secondary text */
+  --muted-2: #c2c0b6; /* tertiary text */
+  --tertiary: #c9c7bd; /* body text on dark rows, inactive nav */
+  --label: #cdcbc1; /* form field labels */
+  --placeholder: #6a685f;
+  --accent: #d97757; /* STAY DESK coral */
+  --accent-hover: #c45e3f;
+  --danger: #e06c5b;
+  --danger-hover: #c9584a;
+  --success: #7fae7f;
+  --warning: #d9a557;
+  --suspended: #e0915b;
+  --info: #6aa6d9;
+  --button-secondary-text: #d6d4ca;
+  --input-bg: #302f2c;
+  --input-text: #f0eee6;
+  --font-sans: "Geist Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "Geist Mono", "SF Mono", Consolas, monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-nav-surface: var(--nav-surface);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-hover: var(--border-hover);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
+  --color-tertiary: var(--tertiary);
+  --color-label: var(--label);
+  --color-placeholder: var(--placeholder);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-suspended: var(--suspended);
+  --color-info: var(--info);
+  --color-button-secondary-text: var(--button-secondary-text);
+  --color-input-bg: var(--input-bg);
+  --color-input-text: var(--input-text);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+a,
+select,
+summary,
+[role="button"],
+[role="tab"],
+[role="menuitem"] {
+  cursor: pointer;
+}
+
+button:disabled,
+button[disabled],
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
