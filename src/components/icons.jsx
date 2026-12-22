@@ -38,6 +38,15 @@ function NavIcon({ className = "h-[18px] w-[18px]", children }) {
   )
 }
 
+// Plus — "add" affordance (e.g. "+ Add Property").
+export function PlusIcon({ className }) {
+  return (
+    <NavIcon className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </NavIcon>
+  )
+}
+
 // Chevron down — dropdown affordance (e.g. the property switcher).
 export function ChevronDownIcon({ className }) {
   return (

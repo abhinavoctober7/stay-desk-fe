@@ -4,7 +4,18 @@ import { ChevronDownIcon, CheckIcon } from "./icons"
 // Custom dropdown — THEME.md §4 "Custom Dropdown (replaces native <select>)".
 // Trigger is an input-styled field; popover is a dark card with the selected
 // row highlighted in coral and a checkmark. Closes on outside click or Escape.
-export default function Dropdown({ value, onChange, options, placeholder = "Select…", placement = "bottom", error = false, className = "" }) {
+// `footer(close)` — optional extra row pinned below the (scrollable) options
+// list, e.g. a "+ Add" action — call `close()` from it to dismiss the popover.
+export default function Dropdown({
+  value,
+  onChange,
+  options,
+  placeholder = "Select…",
+  placement = "bottom",
+  error = false,
+  className = "",
+  footer,
+}) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
 
@@ -44,32 +55,35 @@ export default function Dropdown({ value, onChange, options, placeholder = "Sele
 
       {open && (
         <div
-          className={`absolute left-0 right-0 z-10 max-h-60 overflow-y-auto rounded-md border border-border bg-nav-surface p-1 shadow-lg shadow-black/40 ${
+          className={`absolute left-0 right-0 z-10 overflow-hidden rounded-md border border-border bg-nav-surface shadow-lg shadow-black/40 ${
             placement === "top" ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"
           }`}
         >
-          {options.map((option) => {
-            const isSelected = option.value === value
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value)
-                  setOpen(false)
-                }}
-                className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors ${
-                  isSelected ? "bg-accent/15 text-foreground" : "text-tertiary hover:bg-white/5 hover:text-foreground"
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  {option.dotColor && <span className={`h-2 w-2 shrink-0 rounded-full ${option.dotColor}`} />}
-                  <span className="truncate">{option.label}</span>
-                </span>
-                {isSelected && <CheckIcon className="h-4 w-4 shrink-0 text-accent" />}
-              </button>
-            )
-          })}
+          <div className="max-h-60 overflow-y-auto p-1">
+            {options.map((option) => {
+              const isSelected = option.value === value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(option.value)
+                    setOpen(false)
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                    isSelected ? "bg-accent/15 text-foreground" : "text-tertiary hover:bg-white/5 hover:text-foreground"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    {option.dotColor && <span className={`h-2 w-2 shrink-0 rounded-full ${option.dotColor}`} />}
+                    <span className="truncate">{option.label}</span>
+                  </span>
+                  {isSelected && <CheckIcon className="h-4 w-4 shrink-0 text-accent" />}
+                </button>
+              )
+            })}
+          </div>
+          {footer && <div className="border-t border-border p-1">{footer(() => setOpen(false))}</div>}
         </div>
       )}
     </div>
