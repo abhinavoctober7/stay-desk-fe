@@ -17,7 +17,7 @@ export default function PhoneStep({ phone, onPhoneChange, error, channel, isSend
     >
       <div>
         <label className="mb-1.5 block text-sm font-medium text-label">{label}</label>
-        <PhoneInput value={phone} onChange={onPhoneChange} />
+        <PhoneInput value={phone} onChange={onPhoneChange} large />
       </div>
 
       <ErrorMessage message={error} />

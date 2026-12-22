@@ -1,42 +1,37 @@
 import { CheckIcon } from "./icons"
 
-// Horizontal step indicator — click a step to jump straight to it. Steps
-// before `currentStep` render as completed (checkmark); the current one is
-// filled solid; the rest are dim. Reusable wherever a form is broken into
-// steps (Property Settings today).
+// Horizontal step tracker — click a step to jump straight to it. Numbered
+// circles (checkmark once passed) connected by a horizontal line that
+// fills solid once that step is complete, label centered underneath each
+// circle. Reusable wherever a form is broken into steps (Property Settings
+// today).
 export default function Stepper({ steps, currentStep, onStepClick }) {
   return (
-    <div className="mb-4 flex items-center overflow-x-auto rounded-lg border border-border bg-background px-4 py-3 sm:px-6">
+    <div className="mb-4 flex items-start rounded-lg border border-border bg-background px-4 py-3 sm:px-6">
       {steps.map((label, index) => {
         const isActive = index === currentStep
         const isComplete = index < currentStep
         return (
-          <div key={label} className="flex min-w-0 shrink-0 items-center last:shrink">
-            <button
-              type="button"
-              onClick={() => onStepClick(index)}
-              className={`flex shrink-0 items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3 text-sm font-medium transition ${
-                isActive
-                  ? "bg-accent text-white"
-                  : isComplete
-                    ? "text-accent hover:bg-accent/10"
-                    : "text-muted hover:text-foreground"
-              }`}
-            >
+          <div key={label} className="flex flex-1 items-center last:flex-none">
+            <button type="button" onClick={() => onStepClick(index)} className="flex flex-col items-center gap-1">
               <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                  isActive
-                    ? "bg-white/20 text-white"
-                    : isComplete
-                      ? "bg-accent/15 text-accent"
-                      : "bg-nav-surface text-muted"
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold transition-colors ${
+                  isActive || isComplete ? "border-accent bg-accent text-white" : "border-border bg-nav-surface text-muted"
                 }`}
               >
-                {isComplete ? <CheckIcon className="h-3.5 w-3.5" /> : index + 1}
+                {isComplete ? <CheckIcon className="h-3 w-3" /> : index + 1}
               </span>
-              <span className="whitespace-nowrap">{label}</span>
+              <span
+                className={`whitespace-nowrap text-[11px] font-medium sm:text-xs ${
+                  isActive ? "text-foreground" : isComplete ? "text-muted-2" : "text-muted"
+                }`}
+              >
+                {label}
+              </span>
             </button>
-            {index < steps.length - 1 && <span className="mx-2 h-px w-6 shrink-0 bg-border sm:w-10" />}
+            {index < steps.length - 1 && (
+              <span className={`mx-2 mb-4 h-0.5 min-w-6 flex-1 rounded-full sm:mx-4 ${isComplete ? "bg-accent" : "bg-border"}`} />
+            )}
           </div>
         )
       })}

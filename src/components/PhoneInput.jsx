@@ -1,5 +1,9 @@
 // Formatted phone entry: fixed "+91" prefix, digits grouped as "90482-39489".
-export default function PhoneInput({ value, onChange, prefix = "+91", maxLength = 10, placeholder = "Phone number" }) {
+// `large` is the prominent, bold/wide-tracking style for the login/register
+// phone step (its own focal field) — everywhere else (a regular field among
+// several others, e.g. Property Settings' Contact Phone) stays regular-sized
+// like every other text input (THEME.md §4 "Inputs").
+export default function PhoneInput({ value, onChange, prefix = "+91", maxLength = 10, placeholder = "Phone number", large = false }) {
   const digits = String(value || "").replace(/\D/g, "").slice(0, maxLength)
   const formatted = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits
 
@@ -30,7 +34,9 @@ export default function PhoneInput({ value, onChange, prefix = "+91", maxLength 
           onChange(e.clipboardData.getData("text").replace(/\D/g, "").slice(0, maxLength))
         }}
         onChange={handleChange}
-        className="w-full bg-transparent px-3 py-2.5 text-xl font-bold tracking-[0.1em] text-foreground placeholder-placeholder outline-none placeholder:font-normal placeholder:tracking-normal"
+        className={`w-full bg-transparent px-3 py-2.5 text-foreground placeholder-placeholder outline-none placeholder:font-normal placeholder:tracking-normal ${
+          large ? "text-xl font-bold tracking-[0.1em]" : "text-[15px] font-medium tracking-[0.01em]"
+        }`}
       />
     </div>
   )

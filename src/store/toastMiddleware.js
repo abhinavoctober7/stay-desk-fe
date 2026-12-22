@@ -12,8 +12,6 @@ const SUCCESS_MESSAGES = {
   logout: "Signed out",
   createProperty: "Property created",
   updateProperty: "Property saved",
-  uploadLogo: "Logo uploaded",
-  removeLogo: "Logo removed",
   createRoomType: "Room type added",
   deleteRoomType: "Room type removed",
   createRoom: "Room added",

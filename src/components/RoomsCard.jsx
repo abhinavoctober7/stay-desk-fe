@@ -5,6 +5,7 @@ import { TextInput } from "./FormControls"
 import ErrorMessage from "./ErrorMessage"
 import EntityListRow from "./EntityListRow"
 import DashedAddButton from "./DashedAddButton"
+import AmenitiesInput from "./AmenitiesInput"
 import { useCrudList } from "../lib/useCrudList"
 import { useCreateRoomMutation, useDeleteRoomMutation } from "../store/apiSlice"
 
@@ -17,7 +18,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
   const [floor, setFloor] = useState("")
   const [capacity, setCapacity] = useState("")
   const [roomTypeId, setRoomTypeId] = useState("")
-  const [amenities, setAmenities] = useState("")
+  const [amenities, setAmenities] = useState([])
   const { adding, rowError, deletingId, handleAdd, handleDelete } = useCrudList()
   const [createRoom] = useCreateRoomMutation()
   const [deleteRoom] = useDeleteRoomMutation()
@@ -38,16 +39,13 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
           roomNumber: roomNumber.trim(),
           floor: floor.trim() || null,
           capacity: capacity === "" ? null : Number(capacity),
-          amenities: amenities
-            .split(",")
-            .map((a) => a.trim())
-            .filter(Boolean),
+          amenities,
         }).unwrap()
         setRoomNumber("")
         setFloor("")
         setCapacity("")
         setRoomTypeId("")
-        setAmenities("")
+        setAmenities([])
       }
     )
 
@@ -92,13 +90,9 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
             placeholder="Room type"
             placement="top"
           />
-          <TextInput
-            className="sm:col-span-4"
-            placeholder="Amenities (comma separated, e.g. Sea View, Balcony)"
-            value={amenities}
-            onChange={(e) => setAmenities(e.target.value)}
-          />
         </div>
+
+        <AmenitiesInput value={amenities} onChange={setAmenities} />
 
         {rowError && <ErrorMessage message={rowError} />}
 

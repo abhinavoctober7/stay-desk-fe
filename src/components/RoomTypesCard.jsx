@@ -4,6 +4,7 @@ import { TextInput } from "./FormControls"
 import ErrorMessage from "./ErrorMessage"
 import EntityListRow from "./EntityListRow"
 import DashedAddButton from "./DashedAddButton"
+import AmenitiesInput from "./AmenitiesInput"
 import { useCrudList } from "../lib/useCrudList"
 import { useCreateRoomTypeMutation, useDeleteRoomTypeMutation } from "../store/apiSlice"
 
@@ -15,7 +16,7 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
   const [name, setName] = useState("")
   const [basePrice, setBasePrice] = useState("")
   const [maxOccupancy, setMaxOccupancy] = useState("")
-  const [amenities, setAmenities] = useState("")
+  const [amenities, setAmenities] = useState([])
   const { adding, rowError, deletingId, handleAdd, handleDelete } = useCrudList()
   const [createRoomType] = useCreateRoomTypeMutation()
   const [deleteRoomType] = useDeleteRoomTypeMutation()
@@ -29,15 +30,12 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
           name: name.trim(),
           basePrice: basePrice === "" ? null : Number(basePrice),
           maxOccupancy: maxOccupancy === "" ? null : Number(maxOccupancy),
-          amenities: amenities
-            .split(",")
-            .map((a) => a.trim())
-            .filter(Boolean),
+          amenities,
         }).unwrap()
         setName("")
         setBasePrice("")
         setMaxOccupancy("")
-        setAmenities("")
+        setAmenities([])
       }
     )
 
@@ -78,13 +76,9 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
             value={maxOccupancy}
             onChange={(e) => setMaxOccupancy(e.target.value)}
           />
-          <TextInput
-            className="sm:col-span-4"
-            placeholder="Amenities (comma separated, e.g. AC, WiFi, TV)"
-            value={amenities}
-            onChange={(e) => setAmenities(e.target.value)}
-          />
         </div>
+
+        <AmenitiesInput value={amenities} onChange={setAmenities} />
 
         {rowError && <ErrorMessage message={rowError} />}
 

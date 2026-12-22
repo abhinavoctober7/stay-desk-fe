@@ -118,43 +118,20 @@ Hotel properties under a tenant.
   name: String,                 // "ABC Hotel Delhi"
   address: {
     line1: String,
-    line2: String,
     city: String,
     state: String,
-    country: String,
     postal_code: String
   },
-  contact_email: String,
-  contact_phone: String,
   check_in_time: String,        // "14:00"
   check_out_time: String,       // "11:00"
   currency: String,
   tax_config: [                 // embedded — small, property-specific
     { name: String, rate: Number, type: String } // type: "percentage" | "flat"
   ],
-  cancellation_policy: String,
-  branding: {
-    logo_url: String,
-    primary_color: String
-  },
   invoice_config: {              // defaults for the eventual Invoices module (§12) —
     number_prefix: String,       // "INV-" — not invoices themselves
     starting_number: Number,
     footer_text: String
-  },
-  payment_methods: {              // which methods this property accepts —
-    cash: Boolean,                // not gateway credentials (see §15 `integrations`)
-    card: Boolean,
-    upi: Boolean,
-    bank_transfer: Boolean,
-    cheque: Boolean
-  },
-  notification_preferences: {     // per-event on/off — no channel, no sending
-    new_reservation: Boolean,     // infra yet (see §14 `notifications`)
-    cancellation: Boolean,
-    check_in_reminder: Boolean,
-    check_out_reminder: Boolean,
-    payment_received: Boolean
   },
   status: String,               // "active" | "inactive"
   created_at: Date,

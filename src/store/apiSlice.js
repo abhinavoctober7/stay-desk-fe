@@ -73,19 +73,6 @@ export const apiSlice = createApi({
         { type: "Property", id: "LIST" },
       ],
     }),
-    uploadLogo: builder.mutation({
-      query: ({ id, file }) => {
-        const formData = new FormData()
-        formData.append("logo", file)
-        return { url: `/api/properties/${id}/logo`, method: "POST", body: formData }
-      },
-      invalidatesTags: (result, error, { id }) => [{ type: "Property", id }],
-    }),
-    removeLogo: builder.mutation({
-      query: (id) => ({ url: `/api/properties/${id}/logo`, method: "DELETE" }),
-      invalidatesTags: (result, error, id) => [{ type: "Property", id }],
-    }),
-
     // ───────────────────────── Room Types ─────────────────────────
     listRoomTypes: builder.query({
       query: (propertyId) => ({ url: "/api/room-types", params: { propertyId } }),
@@ -216,8 +203,6 @@ export const {
   useGetPropertyQuery,
   useCreatePropertyMutation,
   useUpdatePropertyMutation,
-  useUploadLogoMutation,
-  useRemoveLogoMutation,
   useListRoomTypesQuery,
   useCreateRoomTypeMutation,
   useDeleteRoomTypeMutation,

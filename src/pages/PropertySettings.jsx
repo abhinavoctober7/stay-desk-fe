@@ -6,7 +6,6 @@ import ErrorMessage from "../components/ErrorMessage"
 import Stepper from "../components/Stepper"
 import RoomTypesCard from "../components/RoomTypesCard"
 import RoomsCard from "../components/RoomsCard"
-import LogoCard from "../components/LogoCard"
 import TaxConfigurationCard from "../components/TaxConfigurationCard"
 import CreatePropertyCard from "../components/CreatePropertyCard"
 import Skeleton from "../components/Skeleton"
@@ -15,31 +14,28 @@ import { useGetPropertyQuery, useUpdatePropertyMutation, useListRoomTypesQuery, 
 import { useProperty } from "../lib/PropertyContext"
 import { propertySettingsFormConfig, TAX_TYPE_OPTIONS } from "./propertySettingsFormConfig"
 
-// Wizard breakdown of PRD.md §4.8's ten items into five steps. Each entry's
-// index lines up with STEPS below; the strings are the `Form` section
-// titles (propertySettingsFormConfig.js) that belong to that step — Tax
-// Configuration and Rooms/Room Types aren't `Form` sections at all (they're
-// their own cards), so they're wired in directly by step index instead.
-const STEPS = ["Property Details", "Branding & Policy", "Tax & Invoicing", "Rooms", "Payments & Alerts"]
+// Wizard breakdown of PRD.md §4.8's items (minus §7 "Branding", §9 "Payment
+// methods" and §10 "Notification preferences" — none built) into four
+// steps. Each entry's index lines up with STEPS below; the strings are the
+// `Form` section titles (propertySettingsFormConfig.js) that belong to that
+// step — Tax Configuration and Room Types/Rooms aren't `Form` sections at
+// all (they're their own cards), so they're wired in directly by step
+// index instead.
+const STEPS = ["Property Details", "Room Types", "Rooms", "Tax & Invoicing"]
 const STEP_SECTION_TITLES = [
   ["Property Information", "Address", "Check-in / Check-out"],
-  ["Branding", "Cancellation Policy"],
-  ["Invoice Configuration"],
   [],
-  ["Payment Methods", "Notification Preferences"],
+  [],
+  ["Invoice Configuration"],
 ]
 
 function valuesFromProperty(property) {
   return {
     name: property?.name ?? "",
-    contactEmail: property?.contactEmail ?? "",
-    contactPhone: property?.contactPhone ?? "",
     address: {
       line1: property?.address?.line1 ?? "",
-      line2: property?.address?.line2 ?? "",
       city: property?.address?.city ?? "",
       state: property?.address?.state ?? "",
-      country: property?.address?.country ?? "",
       postalCode: property?.address?.postalCode ?? "",
     },
     checkInTime: property?.checkInTime ?? "",
@@ -49,26 +45,10 @@ function valuesFromProperty(property) {
       rate: tax.rate != null ? String(tax.rate) : "",
       type: tax.type ?? "percentage",
     })),
-    cancellationPolicy: property?.cancellationPolicy ?? "",
-    primaryColor: property?.branding?.primaryColor ?? "",
     invoiceConfig: {
       numberPrefix: property?.invoiceConfig?.numberPrefix ?? "",
       startingNumber: property?.invoiceConfig?.startingNumber != null ? String(property.invoiceConfig.startingNumber) : "",
       footerText: property?.invoiceConfig?.footerText ?? "",
-    },
-    paymentMethods: {
-      cash: Boolean(property?.paymentMethods?.cash),
-      card: Boolean(property?.paymentMethods?.card),
-      upi: Boolean(property?.paymentMethods?.upi),
-      bankTransfer: Boolean(property?.paymentMethods?.bankTransfer),
-      cheque: Boolean(property?.paymentMethods?.cheque),
-    },
-    notificationPreferences: {
-      newReservation: Boolean(property?.notificationPreferences?.newReservation),
-      cancellation: Boolean(property?.notificationPreferences?.cancellation),
-      checkInReminder: Boolean(property?.notificationPreferences?.checkInReminder),
-      checkOutReminder: Boolean(property?.notificationPreferences?.checkOutReminder),
-      paymentReceived: Boolean(property?.notificationPreferences?.paymentReceived),
     },
   }
 }
@@ -102,7 +82,7 @@ function sanitizeTaxConfig(taxConfig) {
 function PropertySettingsSkeleton() {
   return (
     <div className="space-y-4">
-      <Skeleton className="h-[52px] w-full rounded-lg" />
+      <Skeleton className="h-[62px] w-full rounded-lg" />
       <div className="rounded-lg border border-border bg-background p-5">
         <Skeleton className="mb-4 h-4 w-48" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -122,17 +102,15 @@ function PropertySettingsSkeleton() {
 }
 
 // Property Settings §1 "Property info & contact details", §2 "Check-in /
-// check-out timings", §4 "Tax configuration", §5 "Cancellation policy", §6
-// "Room & room-type management", §7 "Branding", §8 "Invoice configuration",
-// §9 "Payment methods" and §10 "Notification preferences" (PRD.md §4.8) —
-// every item in the Property Settings module.
+// check-out timings", §4 "Tax configuration", §6 "Room & room-type
+// management" and §8 "Invoice configuration" (PRD.md §4.8). §7 "Branding",
+// §9 "Payment methods" and §10 "Notification preferences" aren't built.
 //
-// Room types/rooms (RoomTypesCard/RoomsCard) and the logo (LogoCard) are
-// separate from the Property document's own fields — each add/delete/upload
-// hits the API immediately (their RTK Query tag invalidation refetches the
-// relevant list on its own), independent of this page's single "Save
-// Changes" button (which only covers the fields in `values`, e.g.
-// name/address/tax/cancellationPolicy/primaryColor).
+// Room types/rooms (RoomTypesCard/RoomsCard) are separate from the Property
+// document's own fields — each add/delete hits the API immediately (their
+// RTK Query tag invalidation refetches the relevant list on its own),
+// independent of this page's single "Save Changes" button (which only
+// covers the fields in `values`, e.g. name/address/tax).
 //
 // PropertyContext's list is deliberately lean (name/status only, for the
 // sidebar switcher) — it never carries address/contact/tax fields. This page
@@ -155,8 +133,6 @@ export default function PropertySettings() {
   const { data: roomsData, isLoading: loadingRooms } = useListRoomsQuery(selectedId, { skip: !selectedId })
   const roomTypes = roomTypesData?.roomTypes ?? []
   const rooms = roomsData?.rooms ?? []
-
-  const logoUrl = propertyData?.property?.branding?.logoUrl ?? null
 
   // Seed the editable form from the fetched property only when the property
   // itself changes (switching selectedId) — not on every background refetch
@@ -213,7 +189,7 @@ export default function PropertySettings() {
     const taxResult = sanitizeTaxConfig(values.taxConfig)
     if (taxResult.error) {
       setFormError(taxResult.error)
-      setStep(2) // "Tax & Invoicing"
+      setStep(3) // "Tax & Invoicing"
       return
     }
 
@@ -263,9 +239,15 @@ export default function PropertySettings() {
           <Form config={stepFormConfig} values={values} onChange={handleChange} errors={errors} />
         )}
 
-        {step === 1 && <LogoCard propertyId={selectedId} logoUrl={logoUrl} />}
+        {step === 1 && (
+          <RoomTypesCard propertyId={selectedId} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
+        )}
 
         {step === 2 && (
+          <RoomsCard propertyId={selectedId} rooms={rooms} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
+        )}
+
+        {step === 3 && (
           <TaxConfigurationCard
             taxConfig={values.taxConfig}
             taxTypeOptions={TAX_TYPE_OPTIONS}
@@ -273,13 +255,6 @@ export default function PropertySettings() {
             onRemoveRow={removeTaxRow}
             onUpdateRow={updateTaxRow}
           />
-        )}
-
-        {step === 3 && (
-          <>
-            <RoomTypesCard propertyId={selectedId} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
-            <RoomsCard propertyId={selectedId} rooms={rooms} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
-          </>
         )}
 
         <div className="flex items-center justify-between gap-3">
