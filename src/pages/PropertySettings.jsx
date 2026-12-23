@@ -128,6 +128,7 @@ export default function PropertySettings() {
   const [values, setValues] = useState(valuesFromProperty(null))
   const [errors, setErrors] = useState({})
   const [step, setStep] = useState(0)
+  const [deletingTaxIndex, setDeletingTaxIndex] = useState(null)
 
   const { data: propertyData, isLoading: loadingProperty, isError: propertyFetchFailed } = useGetPropertyQuery(
     selectedId,
@@ -193,8 +194,25 @@ export default function PropertySettings() {
     setValues((v) => ({ ...v, taxConfig: [...v.taxConfig, { name: "", rate: "", type: "percentage" }] }))
   }
 
-  const removeTaxRow = (index) => {
-    setValues((v) => ({ ...v, taxConfig: v.taxConfig.filter((_, i) => i !== index) }))
+  // Unlike add/edit (which stay local until "Save Changes"), a confirmed tax
+  // row removal persists immediately — same immediate-API-call + toast
+  // pattern as Room Types/Rooms delete, instead of waiting for the next save.
+  const deleteTaxRow = async (index) => {
+    const nextTaxConfig = values.taxConfig.filter((_, i) => i !== index)
+    const taxResult = sanitizeTaxConfig(nextTaxConfig)
+    if (taxResult.error) {
+      toast.error(taxResult.error)
+      return
+    }
+    setDeletingTaxIndex(index)
+    try {
+      const { property } = await updateProperty({ id: selectedId, ...values, taxConfig: taxResult.value }).unwrap()
+      setValues(valuesFromProperty(property))
+    } catch {
+      // handled by toastMiddleware
+    } finally {
+      setDeletingTaxIndex(null)
+    }
   }
 
   const updateTaxRow = (index, field, value) => {
@@ -276,7 +294,8 @@ export default function PropertySettings() {
                   taxConfig={values.taxConfig}
                   taxTypeOptions={TAX_TYPE_OPTIONS}
                   onAddRow={addTaxRow}
-                  onRemoveRow={removeTaxRow}
+                  onConfirmRemove={deleteTaxRow}
+                  deletingIndex={deletingTaxIndex}
                   onUpdateRow={updateTaxRow}
                 />
               )

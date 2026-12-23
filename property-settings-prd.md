@@ -105,7 +105,7 @@ Rooms are also their own collection, persisting immediately. Requires at least o
 
 **Add (modal) — Single / Range toggle:**
 - *Single mode:* `roomNumber` (required), `roomTypeId` (required), `floor` (digits-only, optional, up to 3 digits).
-- *Range mode:* `from` / `to` (integers, `to ≥ from`), plus the same `roomTypeId` / `floor`. Creates one room per number in the range via a bulk endpoint, up to 500 rooms per batch. If a room number in the range already exists, creation stops at that number (whatever was created before it is kept) and the exact conflicting number is reported.
+- *Range mode:* `from` / `to` (integers, `to ≥ from`), plus the same `roomTypeId` / `floor`. Creates one room per number in the range via a bulk endpoint, up to 50 rooms per batch. If a room number in the range already exists, creation stops at that number (whatever was created before it is kept) and the exact conflicting number is reported.
 
 **Edit (modal):** same fields as single-mode add, pre-filled.
 
@@ -163,4 +163,4 @@ All endpoints are tenant- and property-scoped server-side — a request can't re
 
 - Branding, Payment Methods, and Notification Preferences remain unbuilt (removed from scope, not deferred mid-build).
 - Tax type is effectively locked to "Percentage" going forward; flat-amount taxes are a backend-only legacy possibility, not user-creatable.
-- Bulk room creation is capped at 500 per request and processes sequentially (not a transaction) — a conflict stops the batch but does not roll back rooms already created in that batch.
+- Bulk room creation is capped at 50 per request and processes sequentially (not a transaction) — a conflict stops the batch but does not roll back rooms already created in that batch.

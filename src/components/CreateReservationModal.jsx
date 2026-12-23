@@ -7,6 +7,7 @@ import { TextInput, Field } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
 import ErrorMessage from "./ErrorMessage"
+import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
 import { useGetPropertyQuery, useCreateReservationMutation } from "../store/apiSlice"
@@ -27,6 +28,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [roomRows, setRoomRows] = useState([emptyRow()])
   const [advancePaid, setAdvancePaid] = useState("")
   const [error, setError] = useState("")
+  const [pendingRemoveIndex, setPendingRemoveIndex] = useState(null)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
 
   const { data: propertyData } = useGetPropertyQuery(propertyId, { skip: !propertyId })
@@ -125,7 +127,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   />
                 </div>
                 {roomRows.length > 1 && (
-                  <DeleteIconButton label="Remove room" onClick={() => setRoomRows((rows) => rows.filter((_, i) => i !== index))} />
+                  <DeleteIconButton label="Remove room" onClick={() => setPendingRemoveIndex(index)} />
                 )}
               </div>
             ))}
@@ -158,6 +160,19 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
         {error && <ErrorMessage message={error} />}
       </div>
+
+      {pendingRemoveIndex != null && (
+        <ConfirmDialog
+          title="Remove room?"
+          message="Remove this room from the reservation?"
+          confirmLabel="Remove"
+          onCancel={() => setPendingRemoveIndex(null)}
+          onConfirm={() => {
+            setRoomRows((rows) => rows.filter((_, i) => i !== pendingRemoveIndex))
+            setPendingRemoveIndex(null)
+          }}
+        />
+      )}
     </Modal>
   )
 }

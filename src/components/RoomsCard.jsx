@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react"
 import Card from "./Card"
-import ErrorMessage from "./ErrorMessage"
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
 import ConfirmDialog from "./ConfirmDialog"
@@ -28,7 +27,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
   const [search, setSearch] = useState("")
   const [filterRoomTypeId, setFilterRoomTypeId] = useState("")
   const [filterFloor, setFilterFloor] = useState("")
-  const { rowError, deletingId, handleDelete } = useCrudList()
+  const { deletingId, handleDelete } = useCrudList()
   const [deleteRoom] = useDeleteRoomMutation()
 
   const roomTypeOptions = roomTypes.map((roomType) => ({ value: roomType._id, label: roomType.name }))
@@ -121,8 +120,6 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
             ))}
           </div>
         )}
-
-        {rowError && <ErrorMessage message={rowError} />}
 
         <DashedAddButton onClick={() => setShowAddModal(true)}>+ Add Room</DashedAddButton>
       </div>

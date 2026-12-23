@@ -63,6 +63,10 @@ export default function AddRoomModal({ propertyId, roomTypeOptions, onClose }) {
       setError("Enter a valid room number range.")
       return
     }
+    if (to - from + 1 > 50) {
+      setError("Range is too large — add at most 50 rooms at a time.")
+      return
+    }
     try {
       await bulkCreateRooms({ propertyId, roomTypeId, floor: floor.trim() || null, from, to }).unwrap()
       onClose()
