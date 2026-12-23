@@ -1,43 +1,27 @@
 import { useState } from "react"
 import Card from "./Card"
-import { TextInput } from "./FormControls"
 import ErrorMessage from "./ErrorMessage"
-import EntityListRow from "./EntityListRow"
+import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
-import AmenitiesInput from "./AmenitiesInput"
+import ConfirmDialog from "./ConfirmDialog"
+import AddRoomTypeModal from "./AddRoomTypeModal"
+import EditRoomTypeModal from "./EditRoomTypeModal"
+import { EyeIcon } from "./icons"
 import { useCrudList } from "../lib/useCrudList"
-import { useCreateRoomTypeMutation, useDeleteRoomTypeMutation } from "../store/apiSlice"
+import { useDeleteRoomTypeMutation } from "../store/apiSlice"
 
 // Property Settings §6 "Room & room-type management" (PRD.md §4.8,
 // SCHEMA.md §7 `room_types`). Each add/delete hits the API immediately —
 // unlike Property Info/Tax/Cancellation, room types are their own
-// collection, not a field embedded in the Property document.
+// collection, not a field embedded in the Property document. Adding opens
+// AddRoomTypeModal rather than an inline form; the eye icon opens
+// EditRoomTypeModal to edit an existing one.
 export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
-  const [name, setName] = useState("")
-  const [basePrice, setBasePrice] = useState("")
-  const [maxOccupancy, setMaxOccupancy] = useState("")
-  const [amenities, setAmenities] = useState([])
-  const { adding, rowError, deletingId, handleAdd, handleDelete } = useCrudList()
-  const [createRoomType] = useCreateRoomTypeMutation()
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [editingRoomType, setEditingRoomType] = useState(null)
+  const [pendingDelete, setPendingDelete] = useState(null)
+  const { rowError, deletingId, handleDelete } = useCrudList()
   const [deleteRoomType] = useDeleteRoomTypeMutation()
-
-  const addRoomType = () =>
-    handleAdd(
-      () => (!name || name.trim().length < 2 ? "Enter a valid room type name." : null),
-      async () => {
-        await createRoomType({
-          propertyId,
-          name: name.trim(),
-          basePrice: basePrice === "" ? null : Number(basePrice),
-          maxOccupancy: maxOccupancy === "" ? null : Number(maxOccupancy),
-          amenities,
-        }).unwrap()
-        setName("")
-        setBasePrice("")
-        setMaxOccupancy("")
-        setAmenities([])
-      }
-    )
 
   return (
     <Card title="Room Types">
@@ -47,45 +31,72 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
         ) : roomTypes.length === 0 ? (
           <p className="text-sm text-muted">No room types yet — add one below.</p>
         ) : (
-          roomTypes.map((roomType) => (
-            <EntityListRow
-              key={roomType._id}
-              title={roomType.name}
-              subtitle={`${roomType.basePrice != null ? `₹${roomType.basePrice}` : "No price set"}${
-                roomType.maxOccupancy != null ? ` · Up to ${roomType.maxOccupancy} guests` : ""
-              }${roomType.amenities?.length ? ` · ${roomType.amenities.join(", ")}` : ""}`}
-              deleteLabel="Remove room type"
-              deleting={deletingId === roomType._id}
-              onDelete={() => handleDelete(roomType._id, () => deleteRoomType(roomType._id).unwrap())}
-            />
-          ))
+          <div className="grid grid-cols-1 gap-3">
+            {roomTypes.map((roomType) => (
+              <div
+                key={roomType._id}
+                className="flex items-center justify-between gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">{roomType.name}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs text-tertiary">
+                      {roomType.basePrice != null ? `₹${roomType.basePrice}` : "No price set"}
+                      {roomType.maxOccupancy != null ? ` · Up to ${roomType.maxOccupancy} guests` : ""}
+                    </span>
+                    {roomType.amenities?.map((amenity) => (
+                      <span
+                        key={amenity}
+                        className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-tertiary"
+                      >
+                        {amenity}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setEditingRoomType(roomType)}
+                    aria-label="View / edit room type"
+                    className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+                  >
+                    <EyeIcon className="h-4 w-4" />
+                  </button>
+                  <DeleteIconButton
+                    label="Remove room type"
+                    loading={deletingId === roomType._id}
+                    onClick={() => setPendingDelete(roomType)}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         )}
-
-        <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
-          <TextInput
-            className="sm:col-span-2"
-            placeholder="Name (e.g. Deluxe)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <TextInput type="number" min="0" placeholder="Base price" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} />
-          <TextInput
-            type="number"
-            min="1"
-            placeholder="Max occupancy"
-            value={maxOccupancy}
-            onChange={(e) => setMaxOccupancy(e.target.value)}
-          />
-        </div>
-
-        <AmenitiesInput value={amenities} onChange={setAmenities} />
 
         {rowError && <ErrorMessage message={rowError} />}
 
-        <DashedAddButton onClick={addRoomType} loading={adding}>
-          + Add Room Type
-        </DashedAddButton>
+        <DashedAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</DashedAddButton>
       </div>
+
+      {showAddModal && <AddRoomTypeModal propertyId={propertyId} onClose={() => setShowAddModal(false)} />}
+
+      {editingRoomType && <EditRoomTypeModal roomType={editingRoomType} onClose={() => setEditingRoomType(null)} />}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Remove room type?"
+          message={`Remove "${pendingDelete.name}"? This can't be undone.`}
+          confirmLabel="Remove"
+          loading={deletingId === pendingDelete._id}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() =>
+            handleDelete(pendingDelete._id, () => deleteRoomType(pendingDelete._id).unwrap()).finally(() =>
+              setPendingDelete(null)
+            )
+          }
+        />
+      )}
     </Card>
   )
 }

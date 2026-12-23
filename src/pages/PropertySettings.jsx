@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
+import { useNavigate } from "react-router-dom"
+import { toast } from "sonner"
 import Form, { setPath } from "../components/Form"
 import PrimaryButton from "../components/PrimaryButton"
 import SecondaryButton from "../components/SecondaryButton"
-import ErrorMessage from "../components/ErrorMessage"
 import Stepper from "../components/Stepper"
 import RoomTypesCard from "../components/RoomTypesCard"
 import RoomsCard from "../components/RoomsCard"
@@ -21,6 +22,10 @@ import { propertySettingsFormConfig, TAX_TYPE_OPTIONS } from "./propertySettings
 // step — Tax Configuration and Room Types/Rooms aren't `Form` sections at
 // all (they're their own cards), so they're wired in directly by step
 // index instead.
+function stepStorageKey(propertyId) {
+  return `stayDesk:propertySettingsStep:${propertyId}`
+}
+
 const STEPS = ["Property Details", "Room Types", "Rooms", "Tax & Invoicing"]
 const STEP_SECTION_TITLES = [
   ["Property Information", "Address", "Check-in / Check-out"],
@@ -49,6 +54,7 @@ function valuesFromProperty(property) {
       numberPrefix: property?.invoiceConfig?.numberPrefix ?? "",
       startingNumber: property?.invoiceConfig?.startingNumber != null ? String(property.invoiceConfig.startingNumber) : "",
       footerText: property?.invoiceConfig?.footerText ?? "",
+      gstNumber: property?.invoiceConfig?.gstNumber ?? "",
     },
   }
 }
@@ -117,10 +123,10 @@ function PropertySettingsSkeleton() {
 // fetches the full record itself via GET /api/properties/:id whenever the
 // selected property changes, rather than reading those fields off the list.
 export default function PropertySettings() {
+  const navigate = useNavigate()
   const { properties, selectedId, setSelectedId, loading: propertiesLoading, refresh } = useProperty()
   const [values, setValues] = useState(valuesFromProperty(null))
   const [errors, setErrors] = useState({})
-  const [formError, setFormError] = useState("")
   const [step, setStep] = useState(0)
 
   const { data: propertyData, isLoading: loadingProperty, isError: propertyFetchFailed } = useGetPropertyQuery(
@@ -145,12 +151,33 @@ export default function PropertySettings() {
     lastAppliedPropertyId.current = property._id
     setValues(valuesFromProperty(property))
     setErrors({})
-    setFormError("")
-    setStep(0)
+    // Restore whichever step this property was last left on (e.g. a hard
+    // refresh while on "Tax & Invoicing" should land back there), not always 0.
+    let savedStep = 0
+    try {
+      const raw = localStorage.getItem(stepStorageKey(property._id))
+      if (raw != null) savedStep = Number(raw)
+    } catch {
+      // ignore — e.g. storage disabled/private browsing
+    }
+    setStep(Number.isInteger(savedStep) && savedStep >= 0 && savedStep < STEPS.length ? savedStep : 0)
   }, [propertyData])
 
   useEffect(() => {
-    if (propertyFetchFailed) setFormError("Couldn't load this property.")
+    // Guard against a race with the restore effect above: `step`'s own
+    // useState(0) default would otherwise persist (and clobber a previously
+    // saved step) the instant selectedId resolves, before propertyData — a
+    // slower network round trip — has had a chance to restore it first.
+    if (!selectedId || lastAppliedPropertyId.current !== selectedId) return
+    try {
+      localStorage.setItem(stepStorageKey(selectedId), String(step))
+    } catch {
+      // ignore — e.g. storage disabled/private browsing
+    }
+  }, [step, selectedId])
+
+  useEffect(() => {
+    if (propertyFetchFailed) toast.error("Couldn't load this property.")
   }, [propertyFetchFailed])
 
   const handleChange = (path, value) => {
@@ -181,29 +208,36 @@ export default function PropertySettings() {
     const found = validateForm(propertySettingsFormConfig, values)
     setErrors(found)
     if (Object.keys(found).length > 0) {
-      setFormError("Please fix the highlighted fields before saving.")
+      // No separate banner — the invalid fields are already highlighted
+      // (red border + inline message) by Form itself; just jump there.
       setStep(stepForField(Object.keys(found)[0]))
       return
     }
 
     const taxResult = sanitizeTaxConfig(values.taxConfig)
     if (taxResult.error) {
-      setFormError(taxResult.error)
+      toast.error(taxResult.error)
       setStep(3) // "Tax & Invoicing"
       return
     }
 
-    setFormError("")
     try {
       const { property } = await updateProperty({ id: selectedId, ...values, taxConfig: taxResult.value }).unwrap()
       setValues(valuesFromProperty(property))
-      // Behaves like "Next" on success — advances to the following step (a
-      // no-op clamp if already on the last one). No separate "Saved"
-      // message; arriving at the next step (or staying put on an error
-      // below) is the confirmation.
-      setStep((s) => Math.min(STEPS.length - 1, s + 1))
-    } catch (err) {
-      setFormError(err.message)
+      // Behaves like "Next" on success — advances to the following step.
+      // No separate "Saved" message; arriving at the next step is the
+      // confirmation. Save failures already surface via the global toast
+      // middleware (toastMiddleware.js) — no need to duplicate. From the
+      // last step ("Tax & Invoicing"), a successful save is the end of the
+      // wizard — send the user to the Hotel Dashboard instead of no-op
+      // clamping on the same step.
+      if (step === STEPS.length - 1) {
+        navigate("/")
+      } else {
+        setStep((s) => s + 1)
+      }
+    } catch {
+      // handled by toastMiddleware
     }
   }
 
@@ -225,18 +259,29 @@ export default function PropertySettings() {
   }
 
   return (
-    <>
-      <Stepper steps={STEPS} currentStep={step} onStepClick={setStep} />
+    <div className="flex h-full flex-col">
+      <Stepper steps={STEPS} currentStep={step} />
 
-      {formError && (
-        <div className="mb-4">
-          <ErrorMessage message={formError} />
-        </div>
-      )}
-
-      <div className="space-y-4">
+      <div className="flex-1 space-y-4">
         {stepFormConfig.sections.length > 0 && (
-          <Form config={stepFormConfig} values={values} onChange={handleChange} errors={errors} />
+          <Form
+            config={stepFormConfig}
+            values={values}
+            onChange={handleChange}
+            errors={errors}
+            footer={
+              step === 3 && (
+                <TaxConfigurationCard
+                  bare
+                  taxConfig={values.taxConfig}
+                  taxTypeOptions={TAX_TYPE_OPTIONS}
+                  onAddRow={addTaxRow}
+                  onRemoveRow={removeTaxRow}
+                  onUpdateRow={updateTaxRow}
+                />
+              )
+            }
+          />
         )}
 
         {step === 1 && (
@@ -246,32 +291,22 @@ export default function PropertySettings() {
         {step === 2 && (
           <RoomsCard propertyId={selectedId} rooms={rooms} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
         )}
-
-        {step === 3 && (
-          <TaxConfigurationCard
-            taxConfig={values.taxConfig}
-            taxTypeOptions={TAX_TYPE_OPTIONS}
-            onAddRow={addTaxRow}
-            onRemoveRow={removeTaxRow}
-            onUpdateRow={updateTaxRow}
-          />
-        )}
-
-        <div className="flex items-center justify-between gap-3">
-          <SecondaryButton
-            type="button"
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-            disabled={step === 0}
-            className="!w-auto shrink-0 px-5"
-          >
-            Back
-          </SecondaryButton>
-
-          <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-6">
-            {step < STEPS.length - 1 ? "Save & Continue" : "Save Changes"}
-          </PrimaryButton>
-        </div>
       </div>
-    </>
+
+      <div className="flex items-center justify-between gap-3 pt-4">
+        <SecondaryButton
+          type="button"
+          onClick={() => setStep((s) => Math.max(0, s - 1))}
+          disabled={step === 0}
+          className="!w-auto shrink-0 px-5"
+        >
+          Back
+        </SecondaryButton>
+
+        <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-6">
+          {step < STEPS.length - 1 ? "Save & Continue" : "Save Changes"}
+        </PrimaryButton>
+      </div>
+    </div>
   )
 }

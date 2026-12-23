@@ -8,11 +8,10 @@
 import { INDIAN_STATES_AND_UTS } from "../lib/indianStates"
 import { INDIAN_CITIES } from "../lib/indianCities"
 
-// Mirrors backend/src/controllers/property.controller.js TAX_TYPES.
-export const TAX_TYPE_OPTIONS = [
-  { value: "percentage", label: "Percentage (%)" },
-  { value: "flat", label: "Flat Amount" },
-]
+// Mirrors backend/src/controllers/property.controller.js TAX_TYPES — "flat"
+// is still accepted server-side (for any pre-existing rows), just not
+// offered as a choice here.
+export const TAX_TYPE_OPTIONS = [{ value: "percentage", label: "Percentage (%)" }]
 
 export const propertySettingsFormConfig = {
   sections: [
@@ -28,25 +27,60 @@ export const propertySettingsFormConfig = {
       columns: 2,
       fields: [
         { name: "address.line1", label: "Address", placeholder: "Street address" },
-        { name: "address.city", label: "City", type: "select", options: INDIAN_CITIES, placeholder: "Select city" },
-        { name: "address.state", label: "State", type: "select", options: INDIAN_STATES_AND_UTS, placeholder: "Select state" },
-        { name: "address.postalCode", label: "Postal Code", placeholder: "110001" },
+        {
+          name: "address.city",
+          label: "City",
+          type: "select",
+          options: INDIAN_CITIES,
+          placeholder: "Select city",
+          searchable: true,
+          clearable: true,
+        },
+        {
+          name: "address.state",
+          label: "State",
+          type: "select",
+          options: INDIAN_STATES_AND_UTS,
+          placeholder: "Select state",
+          searchable: true,
+          clearable: true,
+        },
+        {
+          name: "address.postalCode",
+          label: "Postal Code",
+          type: "digits",
+          maxLength: 6,
+          rules: ["numeric"],
+          placeholder: "110001",
+        },
       ],
     },
     {
       title: "Check-in / Check-out",
       columns: 2,
       fields: [
-        { name: "checkInTime", label: "Check-in Time", type: "time" },
-        { name: "checkOutTime", label: "Check-out Time", type: "time" },
+        { name: "checkInTime", label: "Check-in Time", type: "time", clearable: true },
+        { name: "checkOutTime", label: "Check-out Time", type: "time", clearable: true },
       ],
     },
     {
       title: "Invoice Configuration",
-      columns: 2,
+      columns: 3,
       fields: [
-        { name: "invoiceConfig.numberPrefix", label: "Invoice Number Prefix", rules: ["maxLength:20"], placeholder: "INV-" },
+        {
+          name: "invoiceConfig.numberPrefix",
+          label: "Invoice Number Prefix",
+          rules: ["maxLength:20", "invoicePrefix"],
+          placeholder: "INV-",
+        },
         { name: "invoiceConfig.startingNumber", label: "Starting Invoice Number", type: "number", min: 1, placeholder: "1001" },
+        {
+          name: "invoiceConfig.gstNumber",
+          label: "GST Number",
+          rules: ["gstin"],
+          maxLength: 15,
+          placeholder: "07AAAAA0000A1Z5",
+        },
         {
           name: "invoiceConfig.footerText",
           label: "Footer / Terms",

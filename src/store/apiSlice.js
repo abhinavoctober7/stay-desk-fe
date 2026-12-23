@@ -85,6 +85,13 @@ export const apiSlice = createApi({
       query: (body) => ({ url: "/api/room-types", method: "POST", body }),
       invalidatesTags: [{ type: "RoomType", id: "LIST" }],
     }),
+    updateRoomType: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/room-types/${id}`, method: "PATCH", body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "RoomType", id },
+        { type: "RoomType", id: "LIST" },
+      ],
+    }),
     deleteRoomType: builder.mutation({
       query: (id) => ({ url: `/api/room-types/${id}`, method: "DELETE" }),
       invalidatesTags: [{ type: "RoomType", id: "LIST" }],
@@ -101,6 +108,17 @@ export const apiSlice = createApi({
     createRoom: builder.mutation({
       query: (body) => ({ url: "/api/rooms", method: "POST", body }),
       invalidatesTags: [{ type: "Room", id: "LIST" }],
+    }),
+    bulkCreateRooms: builder.mutation({
+      query: (body) => ({ url: "/api/rooms/bulk", method: "POST", body }),
+      invalidatesTags: [{ type: "Room", id: "LIST" }],
+    }),
+    updateRoom: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/rooms/${id}`, method: "PATCH", body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Room", id },
+        { type: "Room", id: "LIST" },
+      ],
     }),
     deleteRoom: builder.mutation({
       query: (id) => ({ url: `/api/rooms/${id}`, method: "DELETE" }),
@@ -205,9 +223,12 @@ export const {
   useUpdatePropertyMutation,
   useListRoomTypesQuery,
   useCreateRoomTypeMutation,
+  useUpdateRoomTypeMutation,
   useDeleteRoomTypeMutation,
   useListRoomsQuery,
   useCreateRoomMutation,
+  useBulkCreateRoomsMutation,
+  useUpdateRoomMutation,
   useDeleteRoomMutation,
   useUpdateRoomStatusMutation,
   useLazySearchGuestsQuery,

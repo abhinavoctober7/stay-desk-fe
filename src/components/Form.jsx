@@ -1,5 +1,6 @@
 import { Field, TextInput, TextArea, Toggle, Section } from "./FormControls"
 import PhoneInput from "./PhoneInput"
+import DigitsInput from "./DigitsInput"
 import Dropdown from "./Dropdown"
 import { getPath, setPath } from "../lib/objectPath"
 import { timeOptions } from "../lib/time"
@@ -37,6 +38,7 @@ function renderControl(field, values, onChange, hasError) {
         placeholder={field.placeholder || "Select time"}
         placement="top"
         error={hasError}
+        clearable={field.clearable}
       />
     )
   }
@@ -66,10 +68,19 @@ function renderControl(field, values, onChange, hasError) {
         placeholder={field.placeholder || "Select…"}
         placement={field.placement || "bottom"}
         error={hasError}
+        searchable={field.searchable}
+        clearable={field.clearable}
       />
     )
   }
-  return <TextInput {...common} type={field.type ?? "text"} min={field.min} autoComplete={field.autoComplete} />
+  // Digits-only text input (not a native <input type="number"> — that still
+  // lets through "e", "+", "-", "." and has spinner/scroll-wheel quirks).
+  if (field.type === "digits") {
+    return <DigitsInput {...common} maxLength={field.maxLength} onChange={(v) => onChange(field.name, v)} />
+  }
+  return (
+    <TextInput {...common} type={field.type ?? "text"} min={field.min} maxLength={field.maxLength} autoComplete={field.autoComplete} />
+  )
 }
 
 // Config-driven form body. Pass a JSON `config` (sections + fields), the current

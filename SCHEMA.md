@@ -131,7 +131,8 @@ Hotel properties under a tenant.
   invoice_config: {              // defaults for the eventual Invoices module (§12) —
     number_prefix: String,       // "INV-" — not invoices themselves
     starting_number: Number,
-    footer_text: String
+    footer_text: String,
+    gst_number: String           // 15-char GSTIN, validated server-side
   },
   status: String,               // "active" | "inactive"
   created_at: Date,
@@ -241,8 +242,6 @@ Individual rooms within a property.
   room_type_id: ObjectId,       // ref: room_types
   room_number: String,          // unique within property
   floor: String,
-  capacity: Number,
-  amenities: [String],          // embedded override/addition to room_type amenities
   housekeeping_status: String,  // "available" | "occupied" | "dirty" | "clean" | "maintenance"
   status: String,               // "active" | "inactive"
   created_at: Date,
@@ -252,7 +251,7 @@ Individual rooms within a property.
 
 **Indexes:** `{ tenant_id: 1, property_id: 1, room_number: 1 }` unique · `{ property_id: 1, housekeeping_status: 1 }`
 
-> **Design note:** `room_amenities` (SQL table) is embedded as a string array on `rooms`/`room_types` rather than a normalized join.
+> **Design note:** `room_amenities` (SQL table) is embedded as a string array on `room_types` rather than a normalized join. Capacity/amenities live only on the room type, not per-room — a room doesn't override either.
 
 ---
 
@@ -506,7 +505,7 @@ Ephemeral one-time-password challenges for phone-based registration and login (P
 | `user_properties` | **Embedded** in `users.property_ids[]` |
 | `room_types` | Collection |
 | `rooms` | Collection |
-| `room_amenities` | **Embedded** in `rooms.amenities[]` / `room_types.amenities[]` |
+| `room_amenities` | **Embedded** in `room_types.amenities[]` |
 | `reservations` | Collection |
 | `reservation_rooms` | **Embedded** in `reservations.rooms[]` |
 | `guests` | Collection |

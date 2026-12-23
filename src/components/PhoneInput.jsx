@@ -25,6 +25,7 @@ export default function PhoneInput({ value, onChange, prefix = "+91", maxLength 
           if (e.data && /\D/.test(e.data)) e.preventDefault()
         }}
         onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return // let select-all/copy/paste/undo shortcuts through
           const allowed = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Home", "End"]
           if (allowed.includes(e.key)) return
           if (!/^\d$/.test(e.key)) e.preventDefault()

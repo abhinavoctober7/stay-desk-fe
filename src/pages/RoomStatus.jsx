@@ -45,10 +45,7 @@ function RoomCard({ room, onStatusChange }) {
         <StatusBadge status={room.housekeepingStatus} />
       </div>
 
-      <p className="mt-2 text-xs text-tertiary">
-        {room.floor ? `Floor ${room.floor}` : "No floor set"}
-        {room.capacity != null ? ` · ${room.capacity} guests` : ""}
-      </p>
+      <p className="mt-2 text-xs text-tertiary">{room.floor ? `Floor ${room.floor}` : "No floor set"}</p>
 
       <div className="mt-auto pt-3">
         <Dropdown value={room.housekeepingStatus} onChange={(v) => onStatusChange(room._id, v)} options={STATUS_OPTIONS} />

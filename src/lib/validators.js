@@ -19,6 +19,8 @@ export const patterns = {
   alpha: /^[A-Za-z\s]+$/,
   alphanumeric: /^[A-Za-z0-9]+$/,
   hexColor: /^#[0-9a-fA-F]{6}$/,
+  gstin: /^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z]{1}[1-9A-Za-z]{1}Z[0-9A-Za-z]{1}$/,
+  invoicePrefix: /^[A-Za-z0-9-]+$/, // e.g. "INV-" — letters, numbers, hyphens only
 }
 
 // Simple (no-arg) rules.
@@ -32,6 +34,9 @@ const RULES = {
   alpha: (v) => (isEmpty(v) || patterns.alpha.test(v) ? null : "Letters only."),
   alphanumeric: (v) => (isEmpty(v) || patterns.alphanumeric.test(v) ? null : "Letters and numbers only."),
   hexColor: (v) => (isEmpty(v) || patterns.hexColor.test(v) ? null : "Enter a valid color (e.g. #D97757)."),
+  gstin: (v) => (isEmpty(v) || patterns.gstin.test(v) ? null : "Enter a valid 15-character GSTIN."),
+  invoicePrefix: (v) =>
+    isEmpty(v) || patterns.invoicePrefix.test(v) ? null : "Letters, numbers and hyphens only.",
 }
 
 // Parametrized rules — written as "name:arg", e.g. "minLength:3", "max:100".

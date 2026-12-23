@@ -8,6 +8,7 @@ import {
   ReceiptIcon,
   UsersIcon,
   BuildingIcon,
+  ChevronLeftIcon,
 } from "./icons"
 import LogoutButton from "./LogoutButton"
 import PropertySwitcher from "./PropertySwitcher"
@@ -45,7 +46,9 @@ function NavRow({ href, label, Icon }) {
   )
 }
 
-export default function Sidebar({ className = "" }) {
+// `onHide` is optional — pass it to show a "hide sidebar" chevron, right-
+// aligned, just above the property switcher and its divider line.
+export default function Sidebar({ onHide, className = "" }) {
   return (
     <aside
       className={`flex h-full w-64 shrink-0 flex-col border-b border-r border-border px-3 pt-4 pb-2 ${className}`}
@@ -56,9 +59,21 @@ export default function Sidebar({ className = "" }) {
         ))}
       </nav>
 
-      <div className="mt-auto flex flex-col gap-2.5 border-t border-border pt-2.5">
-        <PropertySwitcher />
-        <LogoutButton />
+      <div className="mt-auto flex flex-col gap-2.5">
+        {onHide && (
+          <button
+            type="button"
+            onClick={onHide}
+            aria-label="Hide sidebar"
+            className="flex shrink-0 items-center justify-center self-end rounded-md border border-border bg-nav-surface p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+          >
+            <ChevronLeftIcon className="h-4 w-4" />
+          </button>
+        )}
+        <div className="flex flex-col gap-2.5 border-t border-border pt-2.5">
+          <PropertySwitcher />
+          <LogoutButton />
+        </div>
       </div>
     </aside>
   )

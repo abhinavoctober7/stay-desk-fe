@@ -38,6 +38,17 @@ function NavIcon({ className = "h-[18px] w-[18px]", children }) {
   )
 }
 
+// Menu (hamburger) — sidebar show/hide toggle.
+export function MenuIcon({ className }) {
+  return (
+    <NavIcon className={className}>
+      <line x1="4" y1="6" x2="20" y2="6" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="18" x2="20" y2="18" />
+    </NavIcon>
+  )
+}
+
 // Plus — "add" affordance (e.g. "+ Add Property").
 export function PlusIcon({ className }) {
   return (
@@ -88,6 +99,16 @@ export function CloseIcon({ className }) {
     <NavIcon className={className}>
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </NavIcon>
+  )
+}
+
+// Eye — view/edit-row affordance (e.g. opening a room type's details).
+export function EyeIcon({ className }) {
+  return (
+    <NavIcon className={className}>
+      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z" />
+      <circle cx="12" cy="12" r="3" />
     </NavIcon>
   )
 }
