@@ -400,6 +400,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     <Modal
       title="New Booking"
       onClose={onClose}
+      scrollResetKey={currentStep}
       footer={
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm leading-tight">
@@ -413,9 +414,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             </p>
           </div>
           <div className="flex shrink-0 gap-3">
-            <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
-              Cancel
-            </SecondaryButton>
             {currentStep > 1 && (
               <SecondaryButton type="button" onClick={handleBack} className="!w-auto px-5">
                 Back

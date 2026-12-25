@@ -1,11 +1,17 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import { CloseIcon } from "./icons"
 
 // THEME.md §Modal — centered, blurred backdrop, divided header/footer.
 // `footer` is optional (e.g. the detail view's cancel-reservation modal has
 // no footer, just a body with its own actions).
-export default function Modal({ title, onClose, children, footer, maxWidth = "max-w-2xl" }) {
+//
+// `scrollResetKey` — for a multi-step modal (e.g. Create Booking's wizard):
+// pass the current step so the body scrolls back to top on every step
+// change, rather than staying wherever the previous step left it scrolled.
+export default function Modal({ title, onClose, children, footer, maxWidth = "max-w-2xl", scrollResetKey }) {
+  const bodyRef = useRef(null)
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === "Escape") onClose()
@@ -13,6 +19,10 @@ export default function Modal({ title, onClose, children, footer, maxWidth = "ma
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
   }, [onClose])
+
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 })
+  }, [scrollResetKey])
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
@@ -32,7 +42,7 @@ export default function Modal({ title, onClose, children, footer, maxWidth = "ma
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div ref={bodyRef} className="overflow-y-auto px-5 py-4">{children}</div>
 
         {footer && <div className="border-t border-border-strong px-5 py-3.5">{footer}</div>}
       </div>
