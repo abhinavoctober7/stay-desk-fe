@@ -76,6 +76,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     effectiveNights,
     taxInclusive
   )
+  const balanceDue = Math.max(0, totalAmount - (advancePaid === "" ? 0 : Number(advancePaid) || 0))
 
   const handleSubmit = async () => {
     setError("")
@@ -138,13 +139,25 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       title="New Booking"
       onClose={onClose}
       footer={
-        <div className="flex justify-end gap-3">
-          <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
-            Cancel
-          </SecondaryButton>
-          <PrimaryButton type="button" onClick={handleSubmit} loading={submitting || creatingGuest} className="!w-auto px-5">
-            Create Booking
-          </PrimaryButton>
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-sm leading-tight">
+            <p className="font-semibold text-foreground">
+              ₹{balanceDue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}{" "}
+              <span className="font-normal text-muted">(Due)</span>
+            </p>
+            <p className="text-xs text-muted">
+              of ₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} (inc. ₹
+              {taxAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} tax)
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-3">
+            <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
+              Cancel
+            </SecondaryButton>
+            <PrimaryButton type="button" onClick={handleSubmit} loading={submitting || creatingGuest} className="!w-auto px-5">
+              Create Booking
+            </PrimaryButton>
+          </div>
         </div>
       }
     >
@@ -224,12 +237,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           </div>
         </Field>
 
-        <Field label="Advance Paid" hint="Optional — amount collected upfront.">
-          <div className="w-40">
-            <TextInput type="number" min="0" placeholder="0" value={advancePaid} onChange={(e) => setAdvancePaid(e.target.value)} />
-          </div>
-        </Field>
-
         <Toggle
           label="Tax Inclusive"
           checked={taxInclusive}
@@ -256,6 +263,12 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             </div>
           </div>
         )}
+
+        <Field label="Advance Paid" hint="Optional — amount collected upfront.">
+          <div className="w-40">
+            <TextInput type="number" min="0" placeholder="0" value={advancePaid} onChange={(e) => setAdvancePaid(e.target.value)} />
+          </div>
+        </Field>
 
         {error && <ErrorMessage message={error} />}
       </div>
