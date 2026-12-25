@@ -21,7 +21,7 @@ import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
 import { useCreateReservationMutation, useCreateGuestMutation } from "../store/apiSlice"
 import { addDays, nightsBetween, toISODate } from "../lib/date"
-import { computePricingPreview } from "../lib/gst"
+import { computePricingPreview, gstRateForNightlyRate } from "../lib/gst"
 import { BOOKING_SOURCE_OPTIONS } from "../lib/reservationOptions"
 
 // No back-dated bookings — computed once per modal instance rather than on
@@ -303,6 +303,36 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     taxInclusive
   )
   const balanceDue = Math.max(0, totalAmount - (advancePaid === "" ? 0 : Number(advancePaid) || 0))
+
+  // Per-room pricing — each room's own GST slab, since a higher-tariff room
+  // (>₹7,500/night) can land in a different bracket than a cheaper one in
+  // the same booking (lib/gst.js's gstRateForNightlyRate is per room/night,
+  // independent of every other room).
+  const roomBreakdown = roomRows
+    .filter((row) => row.roomId && row.nightlyRate !== "")
+    .map((row) => {
+      const room = rooms.find((r) => r._id === row.roomId)
+      const rate = Number(row.nightlyRate) || 0
+      const gstRate = gstRateForNightlyRate(rate)
+      let base = rate
+      let tax = rate * gstRate
+      if (taxInclusive) {
+        base = rate / (1 + gstRate)
+        tax = rate - base
+      }
+      base *= effectiveNights
+      tax *= effectiveNights
+      return {
+        id: row.id,
+        label: room ? `${room.roomNumber} · ${room.roomTypeId?.name ?? "Unknown type"}` : "Room",
+        gstRate,
+        subtotal: Math.round(base * 100) / 100,
+        taxAmount: Math.round(tax * 100) / 100,
+        totalAmount: Math.round((base + tax) * 100) / 100,
+      }
+    })
+  const uniqueGstRates = [...new Set(roomBreakdown.map((r) => r.gstRate))]
+  const singleGstRate = uniqueGstRates.length === 1 ? uniqueGstRates[0] : null
 
   function computeRoomErrors() {
     const roomErrors = {}
@@ -703,17 +733,41 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
 
             {nights > 0 && (
-              <div className="flex flex-col gap-1 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
+                {roomBreakdown.map((room) => (
+                  <div key={room.id} className="flex flex-col gap-1 border-b border-border pb-3 last:border-b-0 last:pb-0">
+                    <p className="truncate font-medium text-foreground">
+                      {room.label} ({nights} night{nights !== 1 ? "s" : ""})
+                    </p>
+                    <div className="flex justify-between text-tertiary">
+                      <span>Subtotal</span>
+                      <span>₹{room.subtotal.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+                    </div>
+                    <div className="flex justify-between text-tertiary">
+                      <span>CGST ({((room.gstRate * 100) / 2).toFixed(1)}%)</span>
+                      <span>₹{(room.taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+                    </div>
+                    <div className="flex justify-between text-tertiary">
+                      <span>SGST ({((room.gstRate * 100) / 2).toFixed(1)}%)</span>
+                      <span>₹{(room.taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+                    </div>
+                    <div className="flex justify-between font-medium text-foreground">
+                      <span>Room Total</span>
+                      <span>₹{room.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+                    </div>
+                  </div>
+                ))}
+
                 <div className="flex justify-between text-tertiary">
                   <span>Subtotal ({nights} night{nights !== 1 ? "s" : ""})</span>
                   <span>₹{subtotal.toLocaleString("en-IN")}</span>
                 </div>
                 <div className="flex justify-between text-tertiary">
-                  <span>CGST</span>
+                  <span>CGST{singleGstRate != null ? ` (${((singleGstRate * 100) / 2).toFixed(1)}%)` : ""}</span>
                   <span>₹{(taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="flex justify-between text-tertiary">
-                  <span>SGST</span>
+                  <span>SGST{singleGstRate != null ? ` (${((singleGstRate * 100) / 2).toFixed(1)}%)` : ""}</span>
                   <span>₹{(taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="flex justify-between border-t border-border pt-1 font-medium text-foreground">
