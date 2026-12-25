@@ -44,7 +44,10 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-foreground">
-                    {roomType.name} <span className="font-bold text-accent">[{roomCountByTypeId[roomType._id] ?? 0}]</span>
+                    {roomType.name}{" "}
+                    <span className="font-bold text-accent">
+                      [{roomCountByTypeId[roomType._id] ?? 0} {(roomCountByTypeId[roomType._id] ?? 0) === 1 ? "Room" : "Rooms"}]
+                    </span>
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-tertiary">
