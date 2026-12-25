@@ -35,10 +35,23 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
 
   // Guest fields are entered directly here (no search/select step) — every
-  // booking creates a fresh Guest record as part of submitting.
+  // booking creates a fresh Guest record as part of submitting. Aadhaar
+  // scans come as a front (photo/name/DOB) and back (address/QR) pair, so
+  // both are accepted and OCR'd independently; whichever side actually
+  // contains a given field fills it in.
   const [newGuest, setNewGuest] = useState(emptyNewGuest())
-  const [idScanFile, setIdScanFile] = useState(null)
+  const [idScanFrontFile, setIdScanFrontFile] = useState(null)
+  const [idScanBackFile, setIdScanBackFile] = useState(null)
   const [createGuest, { isLoading: creatingGuest }] = useCreateGuestMutation()
+
+  const mergeExtractedFields = (fields) =>
+    setNewGuest((g) => ({
+      ...g,
+      name: fields.name || g.name,
+      phone: fields.phone || g.phone,
+      aadhaarNumber: fields.aadhaarNumber || g.aadhaarNumber,
+      address: fields.address || g.address,
+    }))
 
   const roomOptions = rooms.map((room) => ({
     value: room._id,
@@ -84,10 +97,11 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       // (not JSON) — fetchBaseQuery detects a FormData body and lets the
       // browser set the multipart content-type/boundary itself.
       let body = newGuest
-      if (idScanFile) {
+      if (idScanFrontFile || idScanBackFile) {
         body = new FormData()
         Object.entries(newGuest).forEach(([key, value]) => body.append(key, value))
-        body.append("idScan", idScanFile)
+        if (idScanFrontFile) body.append("idScanFront", idScanFrontFile)
+        if (idScanBackFile) body.append("idScanBack", idScanBackFile)
       }
       const { guest: created } = await createGuest(body).unwrap()
       guestId = created._id
@@ -127,20 +141,14 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Aadhaar Card Scan" hint="Optional — auto-fills the fields below.">
-          <AadhaarScanInput
-            onFileChange={setIdScanFile}
-            onExtracted={(fields) =>
-              setNewGuest((g) => ({
-                ...g,
-                name: fields.name || g.name,
-                phone: fields.phone || g.phone,
-                aadhaarNumber: fields.aadhaarNumber || g.aadhaarNumber,
-                address: fields.address || g.address,
-              }))
-            }
-          />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Aadhaar Card Scan (Front)" hint="Optional — auto-fills the fields below.">
+            <AadhaarScanInput label="Upload Front Side" onFileChange={setIdScanFrontFile} onExtracted={mergeExtractedFields} />
+          </Field>
+          <Field label="Aadhaar Card Scan (Back)" hint="Optional — usually has the address.">
+            <AadhaarScanInput label="Upload Back Side" onFileChange={setIdScanBackFile} onExtracted={mergeExtractedFields} />
+          </Field>
+        </div>
         <Field label="Guest Name" required>
           <TextInput
             placeholder="Guest name"

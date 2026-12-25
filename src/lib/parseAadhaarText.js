@@ -3,8 +3,20 @@
 // is OCR'd here, just the printed text), so this is heuristic — it's meant
 // to save re-typing on a clear scan, not to be authoritative. Every
 // extracted field stays editable in the form afterward.
+//
+// Real cards are bilingual (Hindi name/boilerplate printed alongside the
+// English text) and English-only OCR (tesseract.js 'eng') often turns the
+// Hindi lines into alphabetic-looking garbage rather than failing cleanly —
+// so picking "the first line that looks like a name" isn't reliable enough.
+// Name extraction instead anchors on the DOB/Gender line, which sits
+// directly below the printed English name on every Aadhaar layout (front
+// side) regardless of whatever noise OCR produced above it.
 
-const BOILERPLATE_LINE = /government of india|unique identification|authority of india|आधार|भारत सरकार|year of birth|dob|male|female|download date/i
+const BOILERPLATE_LINE =
+  /\bgovernment\b|\bindia\b|unique identification|\bauthority\b|आधार|भारत सरकार|year of birth|\bdob\b|\bmale\b|\bfemale\b|\btransgender\b|download date|enrollment|\bvid\b|issue date|digitally signed/i
+
+const DOB_LINE = /\bdob\b|date of birth|year of birth/i
+const GENDER_LINE = /\bmale\b|\bfemale\b|\btransgender\b/i
 
 const AADHAAR_NUMBER_PATTERN = /\b\d{4}\s?\d{4}\s?\d{4}\b/
 const MOBILE_PATTERN = /\b[6-9]\d{9}\b/
@@ -25,17 +37,33 @@ function extractPhone(text, aadhaarNumber) {
   return match ?? null
 }
 
+function looksLikeName(line) {
+  const cleaned = line.trim()
+  if (cleaned.length < 3 || cleaned.length > 60) return false
+  if (BOILERPLATE_LINE.test(cleaned)) return false
+  if (/\d/.test(cleaned)) return false
+  // Mostly letters/spaces (allows a middle dot or period for initials).
+  return /^[A-Za-z][A-Za-z.\s]*$/.test(cleaned)
+}
+
 function extractName(lines) {
-  for (const line of lines) {
-    const cleaned = line.trim()
-    if (cleaned.length < 3 || cleaned.length > 60) continue
-    if (BOILERPLATE_LINE.test(cleaned)) continue
-    if (/\d/.test(cleaned)) continue
-    // Mostly letters/spaces (allows a middle dot or period for initials).
-    if (!/^[A-Za-z][A-Za-z.\s]*$/.test(cleaned)) continue
-    return cleaned.replace(/\s+/g, " ").trim()
+  const anchorIndex = lines.findIndex((line) => DOB_LINE.test(line) || GENDER_LINE.test(line))
+
+  // Scan upward from the DOB/Gender line (checking the 3 lines above it) —
+  // the real name is almost always immediately above, with at most a
+  // garbled Hindi-name line in between.
+  if (anchorIndex > 0) {
+    for (let i = anchorIndex - 1; i >= 0 && i >= anchorIndex - 3; i--) {
+      if (looksLikeName(lines[i])) return lines[i].trim().replace(/\s+/g, " ")
+    }
   }
-  return null
+
+  // No usable anchor (e.g. a back-side scan, or DOB/Gender didn't OCR
+  // cleanly) — fall back to the best name-shaped line anywhere, preferring
+  // one with 2+ words (a full name) over a stray single-word match.
+  const candidates = lines.filter(looksLikeName)
+  const best = candidates.find((line) => line.trim().split(/\s+/).length >= 2) ?? candidates[0]
+  return best ? best.trim().replace(/\s+/g, " ") : null
 }
 
 function extractAddress(text) {

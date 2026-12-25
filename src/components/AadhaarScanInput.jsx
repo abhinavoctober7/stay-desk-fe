@@ -10,7 +10,7 @@ import { parseAadhaarText } from "../lib/parseAadhaarText"
 // (extraction is heuristic, never treated as authoritative). The raw file
 // is handed back separately via `onFileChange` so the caller can upload it
 // alongside the rest of the guest form on submit.
-export default function AadhaarScanInput({ onExtracted, onFileChange }) {
+export default function AadhaarScanInput({ onExtracted, onFileChange, label = "Upload Aadhaar Card Scan" }) {
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)
   const [scanning, setScanning] = useState(false)
@@ -68,7 +68,7 @@ export default function AadhaarScanInput({ onExtracted, onFileChange }) {
           className="flex items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-2.5 text-sm font-medium text-tertiary transition hover:border-border-hover hover:text-foreground"
         >
           <UploadIcon className="h-4 w-4" />
-          Upload Aadhaar Card Scan
+          {label}
         </button>
       ) : (
         <div className="flex items-center gap-3 rounded-md border border-border bg-nav-surface px-3 py-2.5">
