@@ -6,7 +6,7 @@ import { toISODate, parseISODate, formatDisplayDate, MONTH_LABELS, WEEKDAY_LABEL
 // to `<input type="date">` just like it does to `<select>`. Trigger matches
 // Dropdown's input-styled button; popover is a month grid in the same dark
 // card style. `minDateIso`/`maxDateIso` (inclusive) disable out-of-range days.
-export default function DatePicker({ value, onChange, placeholder = "Select date", minDateIso, maxDateIso, placement = "bottom", className = "" }) {
+export default function DatePicker({ value, onChange, placeholder = "Select date", minDateIso, maxDateIso, placement = "bottom", error = false, className = "" }) {
   const [open, setOpen] = useState(false)
   const [viewDate, setViewDate] = useState(() => parseISODate(value) || parseISODate(minDateIso) || new Date())
   const rootRef = useRef(null)
@@ -47,7 +47,9 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-10 w-full items-center gap-2 rounded-md border border-border bg-input-bg px-3.5 text-[15px] font-medium text-input-text outline-none transition-colors hover:border-border-hover focus:border-accent focus:ring-2 focus:ring-accent/30"
+        className={`flex h-10 w-full items-center gap-2 rounded-md border border-border bg-input-bg px-3.5 text-[15px] font-medium text-input-text outline-none transition-colors hover:border-border-hover focus:border-accent focus:ring-2 focus:ring-accent/30 ${
+          error ? "!border-danger focus:!border-danger focus:!ring-danger/30" : ""
+        }`}
       >
         <CalendarIcon className="h-4 w-4 shrink-0 text-muted" />
         <span className={`truncate ${value ? "" : "text-placeholder font-normal"}`}>

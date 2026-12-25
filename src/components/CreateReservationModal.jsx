@@ -14,8 +14,12 @@ import { useCreateReservationMutation, useCreateGuestMutation } from "../store/a
 import { addDays, nightsBetween } from "../lib/date"
 import { computePricingPreview } from "../lib/gst"
 
-function emptyRow() {
-  return { roomId: "", nightlyRate: "" }
+// Matches Form.jsx's ERROR_CLASS — red border + ring, kept local here since
+// this modal is hand-built JSX rather than the config-driven Form system.
+const ERROR_CLASS = "!border-danger focus:!border-danger focus:!ring-danger/30"
+
+function emptyFieldErrors() {
+  return { guests: {}, rooms: {}, checkInDate: null, checkOutDate: null }
 }
 
 // PRD.md §4.4 "Create new reservations" — guest(s), property/room selection,
@@ -25,21 +29,25 @@ function emptyRow() {
 export default function CreateReservationModal({ propertyId, rooms, onCreated, onClose }) {
   const [checkInDate, setCheckInDate] = useState("")
   const [checkOutDate, setCheckOutDate] = useState("")
-  const [roomRows, setRoomRows] = useState([emptyRow()])
   const [advancePaid, setAdvancePaid] = useState("")
   const [taxInclusive, setTaxInclusive] = useState(false)
   const [error, setError] = useState("")
-  const [pendingRemoveIndex, setPendingRemoveIndex] = useState(null)
+  const [fieldErrors, setFieldErrors] = useState(emptyFieldErrors)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
 
-  // A booking can carry any number of guests — "+ Add Guest" adds another
-  // full set of fields (name/phone/Aadhaar/address/scans), same pattern as
+  const nextRoomRowId = useRef(1)
+  const makeEmptyRoomRow = () => ({ id: nextRoomRowId.current++, roomId: "", nightlyRate: "" })
+  const [roomRows, setRoomRows] = useState(() => [makeEmptyRoomRow()])
+  const [pendingRemoveRoomId, setPendingRemoveRoomId] = useState(null)
+
+  // A booking can carry any number of guests — "+ Add Guest" appends a full
+  // set of fields (name/phone/Aadhaar/address/scans), same pattern as
   // "+ Add Room" below. Nothing is created until "Create Booking" is
   // clicked: every row is validated and its Guest record created then, the
-  // first becomes the reservation's primary guestId, the rest ride along as
-  // additionalGuestIds. Each row gets a stable `id` (not just its array
-  // index) so removing one doesn't misattribute another row's uploaded
-  // scan/OCR state after the array shifts.
+  // first becomes the reservation's primary guestId, everyone else rides
+  // along as additionalGuestIds. Each row gets a stable `id` (not just its
+  // array index) so removing one doesn't misattribute another row's
+  // uploaded scan/OCR state — or its field errors — after the array shifts.
   const nextGuestRowId = useRef(1)
   const makeEmptyGuestRow = () => ({
     id: nextGuestRowId.current++,
@@ -54,8 +62,25 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [pendingRemoveGuestId, setPendingRemoveGuestId] = useState(null)
   const [createGuest] = useCreateGuestMutation()
 
+  const clearGuestRowErrors = (id, fields) => {
+    setFieldErrors((prev) => {
+      if (!prev.guests[id]) return prev
+      const rowErrors = { ...prev.guests[id] }
+      let changed = false
+      for (const name of fields) {
+        if (rowErrors[name]) {
+          delete rowErrors[name]
+          changed = true
+        }
+      }
+      if (!changed) return prev
+      return { ...prev, guests: { ...prev.guests, [id]: rowErrors } }
+    })
+  }
+
   const updateGuestRow = (id, patch) => {
     setGuestRows((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
+    clearGuestRowErrors(id, Object.keys(patch))
   }
 
   const mergeExtractedFieldsForRow = (id, fields) => {
@@ -72,14 +97,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           : row
       )
     )
-  }
-
-  function validateGuestRow(row) {
-    if (!row.name || row.name.trim().length < 2) return "Enter every guest's name."
-    if (!/^\d{10}$/.test(row.phone.trim())) return "Enter a valid 10-digit phone number for every guest."
-    if (!/^\d{4}\s?\d{4}\s?\d{4}$/.test(row.aadhaarNumber.trim())) return "Enter a valid 12-digit Aadhaar number for every guest."
-    if (!row.address || row.address.trim().length < 5) return "Enter every guest's address."
-    return null
+    clearGuestRowErrors(id, ["name", "phone", "aadhaarNumber", "address"])
   }
 
   function buildGuestBody(row) {
@@ -100,13 +118,26 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     label: `${room.roomNumber} · ${room.roomTypeId?.name ?? "Unknown type"}`,
   }))
 
-  const updateRow = (index, patch) => {
-    setRoomRows((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+  const updateRoomRow = (id, patch) => {
+    setRoomRows((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
+    setFieldErrors((prev) => {
+      if (!prev.rooms[id]) return prev
+      const rowErrors = { ...prev.rooms[id] }
+      let changed = false
+      for (const name of Object.keys(patch)) {
+        if (rowErrors[name]) {
+          delete rowErrors[name]
+          changed = true
+        }
+      }
+      if (!changed) return prev
+      return { ...prev, rooms: { ...prev.rooms, [id]: rowErrors } }
+    })
   }
 
-  const handleRoomSelect = (index, roomId) => {
+  const handleRoomSelect = (id, roomId) => {
     const room = rooms.find((r) => r._id === roomId)
-    updateRow(index, { roomId, nightlyRate: room?.roomTypeId?.basePrice != null ? String(room.roomTypeId.basePrice) : "" })
+    updateRoomRow(id, { roomId, nightlyRate: room?.roomTypeId?.basePrice != null ? String(room.roomTypeId.basePrice) : "" })
   }
 
   const nights = nightsBetween(checkInDate, checkOutDate)
@@ -118,18 +149,50 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   )
   const balanceDue = Math.max(0, totalAmount - (advancePaid === "" ? 0 : Number(advancePaid) || 0))
 
+  // Validates everything up front (rather than stopping at the first
+  // problem) so every invalid field can show its own red border + message
+  // in one pass.
+  function validateAll() {
+    const guestErrors = {}
+    for (const row of guestRows) {
+      const rowErrors = {}
+      if (!row.name || row.name.trim().length < 2) rowErrors.name = "Enter the guest's name."
+      if (!/^\d{10}$/.test(row.phone.trim())) rowErrors.phone = "Enter a valid 10-digit phone number."
+      if (!/^\d{4}\s?\d{4}\s?\d{4}$/.test(row.aadhaarNumber.trim())) rowErrors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
+      if (!row.address || row.address.trim().length < 5) rowErrors.address = "Enter the guest's address."
+      if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
+    }
+
+    const roomErrors = {}
+    for (const row of roomRows) {
+      const rowErrors = {}
+      if (!row.roomId) rowErrors.roomId = "Select a room."
+      const rate = Number(row.nightlyRate)
+      if (row.nightlyRate === "" || !Number.isFinite(rate) || rate < 0) rowErrors.nightlyRate = "Enter a valid rate."
+      if (Object.keys(rowErrors).length > 0) roomErrors[row.id] = rowErrors
+    }
+
+    let checkInDateError = null
+    let checkOutDateError = null
+    if (!checkInDate) checkInDateError = "Select a check-in date."
+    if (!checkOutDate) checkOutDateError = "Select a check-out date."
+    if (checkInDate && checkOutDate && nights < 1) checkOutDateError = "Must be after check-in date."
+
+    const next = { guests: guestErrors, rooms: roomErrors, checkInDate: checkInDateError, checkOutDate: checkOutDateError }
+    const hasAnyError =
+      Object.keys(guestErrors).length > 0 ||
+      Object.keys(roomErrors).length > 0 ||
+      Boolean(checkInDateError) ||
+      Boolean(checkOutDateError)
+
+    return { next, hasAnyError }
+  }
+
   const handleSubmit = async () => {
     setError("")
-    for (const row of guestRows) {
-      const guestValidationError = validateGuestRow(row)
-      if (guestValidationError) return setError(guestValidationError)
-    }
-    if (!checkInDate || !checkOutDate) return setError("Select check-in and check-out dates.")
-    if (nights < 1) return setError("Check-out date must be after check-in date.")
-    if (roomRows.some((row) => !row.roomId)) return setError("Select a room for every row.")
-    if (roomRows.some((row) => row.nightlyRate === "" || Number(row.nightlyRate) < 0)) {
-      return setError("Enter a valid nightly rate for every room.")
-    }
+    const { next, hasAnyError } = validateAll()
+    setFieldErrors(next)
+    if (hasAnyError) return
 
     const guestIds = []
     try {
@@ -191,64 +254,71 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       <div className="flex flex-col gap-4">
         <Field label="Guests" required>
           <div className="flex flex-col gap-3">
-            {guestRows.map((row, index) => (
-              <div key={row.id} className="flex flex-col gap-3 rounded-md border border-border p-3.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted">Guest {index + 1}</p>
-                  {guestRows.length > 1 && (
-                    <DeleteIconButton label="Remove guest" onClick={() => setPendingRemoveGuestId(row.id)} />
-                  )}
-                </div>
+            {guestRows.map((row, index) => {
+              const rowErrors = fieldErrors.guests[row.id] ?? {}
+              return (
+                <div key={row.id} className="flex flex-col gap-3 rounded-md border border-border p-3.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted">Guest {index + 1}</p>
+                    {guestRows.length > 1 && (
+                      <DeleteIconButton label="Remove guest" onClick={() => setPendingRemoveGuestId(row.id)} />
+                    )}
+                  </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Aadhaar Card Scan (Front)">
-                    <AadhaarScanInput
-                      label="Upload Front Side"
-                      side="front"
-                      onFileChange={(file) => updateGuestRow(row.id, { idScanFrontFile: file })}
-                      onExtracted={(fields) => mergeExtractedFieldsForRow(row.id, fields)}
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Aadhaar Card Scan (Front)">
+                      <AadhaarScanInput
+                        label="Upload Front Side"
+                        side="front"
+                        onFileChange={(file) => updateGuestRow(row.id, { idScanFrontFile: file })}
+                        onExtracted={(fields) => mergeExtractedFieldsForRow(row.id, fields)}
+                      />
+                    </Field>
+                    <Field label="Aadhaar Card Scan (Back)">
+                      <AadhaarScanInput
+                        label="Upload Back Side"
+                        side="back"
+                        onFileChange={(file) => updateGuestRow(row.id, { idScanBackFile: file })}
+                        onExtracted={(fields) => mergeExtractedFieldsForRow(row.id, fields)}
+                      />
+                    </Field>
+                  </div>
+                  <Field label="Guest Name" required error={rowErrors.name}>
+                    <TextInput
+                      placeholder="Guest name"
+                      value={row.name}
+                      className={rowErrors.name ? ERROR_CLASS : ""}
+                      onChange={(e) => updateGuestRow(row.id, { name: e.target.value })}
                     />
                   </Field>
-                  <Field label="Aadhaar Card Scan (Back)">
-                    <AadhaarScanInput
-                      label="Upload Back Side"
-                      side="back"
-                      onFileChange={(file) => updateGuestRow(row.id, { idScanBackFile: file })}
-                      onExtracted={(fields) => mergeExtractedFieldsForRow(row.id, fields)}
+                  <Field label="Phone Number" required error={rowErrors.phone}>
+                    <TextInput
+                      placeholder="Phone number"
+                      value={row.phone}
+                      className={rowErrors.phone ? ERROR_CLASS : ""}
+                      onChange={(e) => updateGuestRow(row.id, { phone: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Aadhaar Number" required error={rowErrors.aadhaarNumber}>
+                    <TextInput
+                      placeholder="Aadhaar number"
+                      value={row.aadhaarNumber}
+                      className={rowErrors.aadhaarNumber ? ERROR_CLASS : ""}
+                      onChange={(e) => updateGuestRow(row.id, { aadhaarNumber: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Address" required error={rowErrors.address}>
+                    <TextArea
+                      rows={2}
+                      placeholder="Address"
+                      value={row.address}
+                      className={rowErrors.address ? ERROR_CLASS : ""}
+                      onChange={(e) => updateGuestRow(row.id, { address: e.target.value })}
                     />
                   </Field>
                 </div>
-                <Field label="Guest Name" required>
-                  <TextInput
-                    placeholder="Guest name"
-                    value={row.name}
-                    onChange={(e) => updateGuestRow(row.id, { name: e.target.value })}
-                  />
-                </Field>
-                <Field label="Phone Number" required>
-                  <TextInput
-                    placeholder="Phone number"
-                    value={row.phone}
-                    onChange={(e) => updateGuestRow(row.id, { phone: e.target.value })}
-                  />
-                </Field>
-                <Field label="Aadhaar Number" required>
-                  <TextInput
-                    placeholder="Aadhaar number"
-                    value={row.aadhaarNumber}
-                    onChange={(e) => updateGuestRow(row.id, { aadhaarNumber: e.target.value })}
-                  />
-                </Field>
-                <Field label="Address" required>
-                  <TextArea
-                    rows={2}
-                    placeholder="Address"
-                    value={row.address}
-                    onChange={(e) => updateGuestRow(row.id, { address: e.target.value })}
-                  />
-                </Field>
-              </div>
-            ))}
+              )
+            })}
             <DashedAddButton onClick={() => setGuestRows((rows) => [...rows, makeEmptyGuestRow()])}>
               + Add Guest
             </DashedAddButton>
@@ -256,38 +326,63 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Check-in Date" required>
-            <DatePicker value={checkInDate} onChange={(iso) => {
-              setCheckInDate(iso)
-              if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
-            }} />
+          <Field label="Check-in Date" required error={fieldErrors.checkInDate}>
+            <DatePicker
+              value={checkInDate}
+              error={Boolean(fieldErrors.checkInDate)}
+              onChange={(iso) => {
+                setCheckInDate(iso)
+                if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
+                setFieldErrors((prev) => (prev.checkInDate ? { ...prev, checkInDate: null } : prev))
+              }}
+            />
           </Field>
-          <Field label="Check-out Date" required>
-            <DatePicker value={checkOutDate} onChange={setCheckOutDate} minDateIso={checkInDate ? addDays(checkInDate, 1) : undefined} />
+          <Field label="Check-out Date" required error={fieldErrors.checkOutDate}>
+            <DatePicker
+              value={checkOutDate}
+              error={Boolean(fieldErrors.checkOutDate)}
+              minDateIso={checkInDate ? addDays(checkInDate, 1) : undefined}
+              onChange={(iso) => {
+                setCheckOutDate(iso)
+                setFieldErrors((prev) => (prev.checkOutDate ? { ...prev, checkOutDate: null } : prev))
+              }}
+            />
           </Field>
         </div>
 
         <Field label="Rooms" required>
           <div className="flex flex-col gap-2.5">
-            {roomRows.map((row, index) => (
-              <div key={index} className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <Dropdown value={row.roomId} onChange={(v) => handleRoomSelect(index, v)} options={roomOptions} placeholder="Select room" />
+            {roomRows.map((row, index) => {
+              const rowErrors = fieldErrors.rooms[row.id] ?? {}
+              return (
+                <div key={row.id} className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <Dropdown
+                      value={row.roomId}
+                      onChange={(v) => handleRoomSelect(row.id, v)}
+                      options={roomOptions}
+                      placeholder="Select room"
+                      error={Boolean(rowErrors.roomId)}
+                    />
+                    {rowErrors.roomId && <p className="mt-1.5 text-xs text-danger">{rowErrors.roomId}</p>}
+                  </div>
+                  <div className="w-32 shrink-0">
+                    <CurrencyInput
+                      min="0"
+                      placeholder="Rate"
+                      value={row.nightlyRate}
+                      className={rowErrors.nightlyRate ? ERROR_CLASS : ""}
+                      onChange={(e) => updateRoomRow(row.id, { nightlyRate: e.target.value })}
+                    />
+                    {rowErrors.nightlyRate && <p className="mt-1.5 text-xs text-danger">{rowErrors.nightlyRate}</p>}
+                  </div>
+                  {roomRows.length > 1 && (
+                    <DeleteIconButton label="Remove room" onClick={() => setPendingRemoveRoomId(row.id)} />
+                  )}
                 </div>
-                <div className="w-32 shrink-0">
-                  <CurrencyInput
-                    min="0"
-                    placeholder="Rate"
-                    value={row.nightlyRate}
-                    onChange={(e) => updateRow(index, { nightlyRate: e.target.value })}
-                  />
-                </div>
-                {roomRows.length > 1 && (
-                  <DeleteIconButton label="Remove room" onClick={() => setPendingRemoveIndex(index)} />
-                )}
-              </div>
-            ))}
-            <DashedAddButton onClick={() => setRoomRows((rows) => [...rows, emptyRow()])}>+ Add Room</DashedAddButton>
+              )
+            })}
+            <DashedAddButton onClick={() => setRoomRows((rows) => [...rows, makeEmptyRoomRow()])}>+ Add Room</DashedAddButton>
           </div>
         </Field>
 
@@ -331,15 +426,20 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         {error && <ErrorMessage message={error} />}
       </div>
 
-      {pendingRemoveIndex != null && (
+      {pendingRemoveRoomId != null && (
         <ConfirmDialog
           title="Remove room?"
           message="Remove this room from the reservation?"
           confirmLabel="Remove"
-          onCancel={() => setPendingRemoveIndex(null)}
+          onCancel={() => setPendingRemoveRoomId(null)}
           onConfirm={() => {
-            setRoomRows((rows) => rows.filter((_, i) => i !== pendingRemoveIndex))
-            setPendingRemoveIndex(null)
+            setRoomRows((rows) => rows.filter((row) => row.id !== pendingRemoveRoomId))
+            setFieldErrors((prev) => {
+              if (!prev.rooms[pendingRemoveRoomId]) return prev
+              const { [pendingRemoveRoomId]: _removed, ...rest } = prev.rooms
+              return { ...prev, rooms: rest }
+            })
+            setPendingRemoveRoomId(null)
           }}
         />
       )}
@@ -352,6 +452,11 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           onCancel={() => setPendingRemoveGuestId(null)}
           onConfirm={() => {
             setGuestRows((rows) => rows.filter((row) => row.id !== pendingRemoveGuestId))
+            setFieldErrors((prev) => {
+              if (!prev.guests[pendingRemoveGuestId]) return prev
+              const { [pendingRemoveGuestId]: _removed, ...rest } = prev.guests
+              return { ...prev, guests: rest }
+            })
             setPendingRemoveGuestId(null)
           }}
         />
