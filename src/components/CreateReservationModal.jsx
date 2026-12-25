@@ -12,6 +12,7 @@ import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
 import { useCreateReservationMutation, useCreateGuestMutation } from "../store/apiSlice"
 import { addDays, nightsBetween } from "../lib/date"
+import { computeGstAmount } from "../lib/gst"
 
 function emptyRow() {
   return { roomId: "", nightlyRate: "" }
@@ -68,7 +69,10 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   }
 
   const nights = nightsBetween(checkInDate, checkOutDate)
-  const subtotal = roomRows.reduce((sum, row) => sum + (Number(row.nightlyRate) || 0) * Math.max(nights, 0), 0)
+  const effectiveNights = Math.max(nights, 0)
+  const subtotal = roomRows.reduce((sum, row) => sum + (Number(row.nightlyRate) || 0) * effectiveNights, 0)
+  const taxAmount = computeGstAmount(roomRows.map((row) => Number(row.nightlyRate) || 0), effectiveNights)
+  const totalAmount = subtotal + taxAmount
 
   const handleSubmit = async () => {
     setError("")
@@ -224,9 +228,21 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
         {nights > 0 && (
           <div className="flex flex-col gap-1 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
-            <div className="flex justify-between font-medium text-foreground">
-              <span>Total ({nights} night{nights !== 1 ? "s" : ""})</span>
+            <div className="flex justify-between text-tertiary">
+              <span>Subtotal ({nights} night{nights !== 1 ? "s" : ""})</span>
               <span>₹{subtotal.toLocaleString("en-IN")}</span>
+            </div>
+            <div className="flex justify-between text-tertiary">
+              <span>CGST</span>
+              <span>₹{(taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+            </div>
+            <div className="flex justify-between text-tertiary">
+              <span>SGST</span>
+              <span>₹{(taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+            </div>
+            <div className="flex justify-between border-t border-border pt-1 font-medium text-foreground">
+              <span>Total</span>
+              <span>₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
             </div>
           </div>
         )}

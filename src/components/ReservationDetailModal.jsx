@@ -204,14 +204,21 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
             <span>Room Charges</span>
             <span>₹{reservation.pricing.subtotal.toLocaleString("en-IN")}</span>
           </div>
-          {/* Legacy reservations created before tax configuration was removed
-              still carry a nonzero taxAmount — shown for historical accuracy,
-              hidden for every new booking (always 0). */}
+          {/* GST on room rent (SAC 996311) — 5% at/below ₹7,500/night, 18%
+              above, decided per room per night (reservation.controller.js
+              computePricing). Hidden only for the rare booking with no
+              taxable rent at all. */}
           {reservation.pricing.taxAmount > 0 && (
-            <div className="flex justify-between text-tertiary">
-              <span>Tax</span>
-              <span>₹{reservation.pricing.taxAmount.toLocaleString("en-IN")}</span>
-            </div>
+            <>
+              <div className="flex justify-between text-tertiary">
+                <span>CGST</span>
+                <span>₹{(reservation.pricing.taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+              </div>
+              <div className="flex justify-between text-tertiary">
+                <span>SGST</span>
+                <span>₹{(reservation.pricing.taxAmount / 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+              </div>
+            </>
           )}
           {charges.map((charge, i) => (
             <div key={`charge-${i}`} className="flex justify-between text-tertiary">

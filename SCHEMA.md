@@ -314,8 +314,9 @@ Core reservation document. Room allocations embedded; check-in/check-out tracked
   ],
   pricing: {
     subtotal: Number,
-    tax_amount: Number,           // property-level tax configuration was removed; always 0 on bookings
-                                   // created after that change — nonzero only on pre-existing records
+    tax_amount: Number,           // GST on room rent (SAC 996311) — fixed government slab, not a
+                                   // per-property setting: 5% at/below ₹7,500/night, 18% above,
+                                   // decided per room per night and summed (reservation.controller.js)
     total_amount: Number,         // subtotal + tax_amount + sum(charges) - sum(discounts)
     currency: String
   },
