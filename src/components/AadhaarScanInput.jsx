@@ -1,22 +1,21 @@
 import { useRef, useState } from "react"
-import { recognize } from "tesseract.js"
 import { UploadIcon, CloseIcon } from "./icons"
 import Spinner from "./Spinner"
-import { parseAadhaarText } from "../lib/parseAadhaarText"
+import { useScanAadhaarImageMutation } from "../store/apiSlice"
 
-// Upload + autofetch for a guest's Aadhaar card scan — runs OCR entirely
-// client-side (tesseract.js, no external service) and hands best-effort
-// extracted fields back to the caller, which pre-fills an editable form
-// (extraction is heuristic, never treated as authoritative). The raw file
-// is handed back separately via `onFileChange` so the caller can upload it
-// alongside the rest of the guest form on submit.
-export default function AadhaarScanInput({ onExtracted, onFileChange, label = "Upload Aadhaar Card Scan" }) {
+// Upload + autofetch for a guest's Aadhaar card scan. The image is sent to
+// the backend, which forwards it to an n8n workflow (GPT-4o Vision) that
+// extracts the printed fields — nothing runs client-side. Extraction is
+// still best-effort (image quality, angle, etc.), so every field stays
+// editable in the form afterward. The raw file is handed back separately via
+// `onFileChange` so the caller can upload it alongside the rest of the guest
+// form on final submit.
+export default function AadhaarScanInput({ onExtracted, onFileChange, label = "Upload Aadhaar Card Scan", side }) {
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)
-  const [scanning, setScanning] = useState(false)
-  const [progress, setProgress] = useState(0)
   const [error, setError] = useState("")
   const [autofetched, setAutofetched] = useState(false)
+  const [scanAadhaarImage, { isLoading: scanning }] = useScanAadhaarImageMutation()
 
   const handleFile = async (file) => {
     if (!file) return
@@ -25,21 +24,16 @@ export default function AadhaarScanInput({ onExtracted, onFileChange, label = "U
     setPreview(URL.createObjectURL(file))
     onFileChange(file)
 
-    setScanning(true)
-    setProgress(0)
+    const body = new FormData()
+    body.append("image", file)
+    if (side) body.append("side", side)
+
     try {
-      const { data } = await recognize(file, "eng", {
-        logger: (m) => {
-          if (m.status === "recognizing text") setProgress(Math.round((m.progress ?? 0) * 100))
-        },
-      })
-      const extracted = parseAadhaarText(data.text)
-      onExtracted(extracted)
+      const { fields } = await scanAadhaarImage(body).unwrap()
+      onExtracted(fields)
       setAutofetched(true)
-    } catch {
-      setError("Couldn't read this scan automatically — enter the details manually below.")
-    } finally {
-      setScanning(false)
+    } catch (err) {
+      setError(err.message || "Couldn't read this scan automatically — enter the details manually below.")
     }
   }
 
@@ -76,7 +70,7 @@ export default function AadhaarScanInput({ onExtracted, onFileChange, label = "U
           <div className="min-w-0 flex-1 text-sm">
             {scanning ? (
               <span className="flex items-center gap-2 text-tertiary">
-                <Spinner className="h-4 w-4" /> Scanning… {progress > 0 ? `${progress}%` : ""}
+                <Spinner className="h-4 w-4" /> Scanning…
               </span>
             ) : autofetched ? (
               <span className="text-success">Details auto-filled below — please verify.</span>

@@ -143,10 +143,10 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Aadhaar Card Scan (Front)" hint="Optional — auto-fills the fields below.">
-            <AadhaarScanInput label="Upload Front Side" onFileChange={setIdScanFrontFile} onExtracted={mergeExtractedFields} />
+            <AadhaarScanInput label="Upload Front Side" side="front" onFileChange={setIdScanFrontFile} onExtracted={mergeExtractedFields} />
           </Field>
           <Field label="Aadhaar Card Scan (Back)" hint="Optional — usually has the address.">
-            <AadhaarScanInput label="Upload Back Side" onFileChange={setIdScanBackFile} onExtracted={mergeExtractedFields} />
+            <AadhaarScanInput label="Upload Back Side" side="back" onFileChange={setIdScanBackFile} onExtracted={mergeExtractedFields} />
           </Field>
         </div>
         <Field label="Guest Name" required>
