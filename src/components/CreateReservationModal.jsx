@@ -180,7 +180,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         rowErrors.address = `Keep the address to ${ADDRESS_MAX_WORDS} words or fewer.`
       }
       if (!row.idScanFrontFile) rowErrors.idScanFrontFile = "Upload the front side of the Aadhaar card."
-      if (!row.idScanBackFile) rowErrors.idScanBackFile = "Upload the back side of the Aadhaar card."
       if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
     }
 
@@ -297,7 +296,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                         onExtracted={(fields) => mergeExtractedFieldsForRow(row.id, fields)}
                       />
                     </Field>
-                    <Field label="Aadhaar Card Scan (Back)" required error={rowErrors.idScanBackFile}>
+                    <Field label="Aadhaar Card Scan (Back)" error={rowErrors.idScanBackFile}>
                       <AadhaarScanInput
                         label="Upload Back Side"
                         side="back"
