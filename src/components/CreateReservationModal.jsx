@@ -3,7 +3,7 @@ import Modal from "./Modal"
 import AadhaarScanInput from "./AadhaarScanInput"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
-import { TextInput, TextArea, Field, Toggle } from "./FormControls"
+import { TextInput, TextArea, Field, Toggle, CurrencyInput } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
 import ErrorMessage from "./ErrorMessage"
@@ -262,8 +262,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   <Dropdown value={row.roomId} onChange={(v) => handleRoomSelect(index, v)} options={roomOptions} placeholder="Select room" />
                 </div>
                 <div className="w-32 shrink-0">
-                  <TextInput
-                    type="number"
+                  <CurrencyInput
                     min="0"
                     placeholder="Rate"
                     value={row.nightlyRate}
@@ -312,7 +311,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             <p className="mt-1.5 text-xs text-muted">Optional — amount collected upfront.</p>
           </div>
           <div className="w-40 shrink-0">
-            <TextInput type="number" min="0" placeholder="0" value={advancePaid} onChange={(e) => setAdvancePaid(e.target.value)} />
+            <CurrencyInput min="0" placeholder="0" value={advancePaid} onChange={(e) => setAdvancePaid(e.target.value)} />
           </div>
         </div>
 

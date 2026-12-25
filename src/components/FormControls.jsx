@@ -42,6 +42,21 @@ export function TextInput({ className = "", ...props }) {
   return <input className={`${baseField} ${className}`} {...props} />
 }
 
+// A `TextInput` (always `type="number"`) with a fixed ₹ prefix — for any
+// rupee-amount field (room rate, advance paid, etc.). `!pl-7` is required
+// (not just `pl-7`) to reliably win over `baseField`'s own `px-3.5` — see
+// the cascade-conflict note above.
+export function CurrencyInput({ className = "", ...props }) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] font-medium text-tertiary">
+        ₹
+      </span>
+      <input type="number" className={`${baseField} !pl-7 ${className}`} {...props} />
+    </div>
+  )
+}
+
 export function TextArea({ className = "", rows = 3, ...props }) {
   return <textarea rows={rows} className={`${baseField} resize-y ${className}`} {...props} />
 }
