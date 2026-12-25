@@ -42,7 +42,7 @@ export default function Modal({ title, onClose, children, footer, maxWidth = "ma
           </button>
         </div>
 
-        <div ref={bodyRef} className="overflow-y-auto px-5 py-4">{children}</div>
+        <div ref={bodyRef} className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>
 
         {footer && <div className="border-t border-border-strong px-5 py-3.5">{footer}</div>}
       </div>
