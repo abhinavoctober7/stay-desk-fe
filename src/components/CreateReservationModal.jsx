@@ -62,6 +62,15 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     if (!newGuest.name || newGuest.name.trim().length < 2) {
       return setError("Enter the guest's name.")
     }
+    if (!/^\d{10}$/.test(newGuest.phone.trim())) {
+      return setError("Enter a valid 10-digit phone number.")
+    }
+    if (!/^\d{4}\s?\d{4}\s?\d{4}$/.test(newGuest.aadhaarNumber.trim())) {
+      return setError("Enter a valid 12-digit Aadhaar number.")
+    }
+    if (!newGuest.address || newGuest.address.trim().length < 5) {
+      return setError("Enter the guest's address.")
+    }
     if (!checkInDate || !checkOutDate) return setError("Select check-in and check-out dates.")
     if (nights < 1) return setError("Check-out date must be after check-in date.")
     if (roomRows.some((row) => !row.roomId)) return setError("Select a room for every row.")
@@ -139,21 +148,21 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             onChange={(e) => setNewGuest((g) => ({ ...g, name: e.target.value }))}
           />
         </Field>
-        <Field label="Phone Number" hint="Optional">
+        <Field label="Phone Number" required>
           <TextInput
             placeholder="Phone number"
             value={newGuest.phone}
             onChange={(e) => setNewGuest((g) => ({ ...g, phone: e.target.value }))}
           />
         </Field>
-        <Field label="Aadhaar Number" hint="Optional">
+        <Field label="Aadhaar Number" required>
           <TextInput
             placeholder="Aadhaar number"
             value={newGuest.aadhaarNumber}
             onChange={(e) => setNewGuest((g) => ({ ...g, aadhaarNumber: e.target.value }))}
           />
         </Field>
-        <Field label="Address" hint="Optional">
+        <Field label="Address" required>
           <TextArea
             rows={2}
             placeholder="Address"
