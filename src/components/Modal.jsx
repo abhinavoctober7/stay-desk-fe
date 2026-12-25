@@ -9,7 +9,11 @@ import { CloseIcon } from "./icons"
 // `scrollResetKey` — for a multi-step modal (e.g. Create Booking's wizard):
 // pass the current step so the body scrolls back to top on every step
 // change, rather than staying wherever the previous step left it scrolled.
-export default function Modal({ title, onClose, children, footer, maxWidth = "max-w-2xl", scrollResetKey }) {
+//
+// `subHeader` — content pinned between the title bar and the scrollable
+// body (e.g. a step indicator) so it stays visible while the body scrolls
+// underneath it, instead of scrolling away with the rest of the content.
+export default function Modal({ title, onClose, children, footer, subHeader, maxWidth = "max-w-2xl", scrollResetKey }) {
   const bodyRef = useRef(null)
 
   useEffect(() => {
@@ -41,6 +45,8 @@ export default function Modal({ title, onClose, children, footer, maxWidth = "ma
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
+
+        {subHeader && <div className="border-b border-border-strong px-5 py-3">{subHeader}</div>}
 
         <div ref={bodyRef} className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>
 

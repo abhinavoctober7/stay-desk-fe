@@ -401,6 +401,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       title="New Booking"
       onClose={onClose}
       scrollResetKey={currentStep}
+      subHeader={<WizardSteps steps={STEP_LABELS} current={currentStep} onStepClick={(step) => setCurrentStep(step)} />}
       footer={
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm leading-tight">
@@ -433,13 +434,12 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       }
     >
       <div className="flex flex-col gap-4">
-        <WizardSteps
-          steps={STEP_LABELS}
-          current={currentStep}
-          onStepClick={(step) => setCurrentStep(step)}
-        />
-
-        <div className="flex min-h-[560px] flex-col gap-4">
+        {/* Ties to the same 85vh the dialog itself is capped at (minus header/
+            footer/padding) rather than a flat pixel value — a flat value tall
+            enough to look right on a big screen forces a pointless scrollbar
+            on a short step on a shorter screen, since nothing scrolls into
+            view past it (the footer is pinned, not inside this area). */}
+        <div className="flex min-h-[calc(85vh-216px)] flex-col gap-4">
         {currentStep === 1 && (
           <>
             <GuestDetailFields
