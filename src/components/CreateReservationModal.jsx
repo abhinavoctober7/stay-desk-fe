@@ -4,6 +4,7 @@ import AadhaarScanInput from "./AadhaarScanInput"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
 import PhoneInput from "./PhoneInput"
+import DigitsInput from "./DigitsInput"
 import { TextInput, TextArea, Field, Toggle, CurrencyInput } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
@@ -163,7 +164,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       const rowErrors = {}
       if (!row.name || row.name.trim().length < 2) rowErrors.name = "Enter the guest's name."
       if (!/^\d{10}$/.test(row.phone.trim())) rowErrors.phone = "Enter a valid 10-digit phone number."
-      if (!/^\d{4}\s?\d{4}\s?\d{4}$/.test(row.aadhaarNumber.trim())) rowErrors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
+      if (!/^\d{12}$/.test(row.aadhaarNumber)) rowErrors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
       if (!row.address || row.address.trim().length < 5) rowErrors.address = "Enter the guest's address."
       if (!row.idScanFrontFile) rowErrors.idScanFrontFile = "Upload the front side of the Aadhaar card."
       if (!row.idScanBackFile) rowErrors.idScanBackFile = "Upload the back side of the Aadhaar card."
@@ -309,11 +310,12 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                     />
                   </Field>
                   <Field label="Aadhaar Number" required error={rowErrors.aadhaarNumber}>
-                    <TextInput
+                    <DigitsInput
                       placeholder="Aadhaar number"
                       value={row.aadhaarNumber}
+                      maxLength={12}
                       className={rowErrors.aadhaarNumber ? ERROR_CLASS : ""}
-                      onChange={(e) => updateGuestRow(row.id, { aadhaarNumber: e.target.value })}
+                      onChange={(value) => updateGuestRow(row.id, { aadhaarNumber: value })}
                     />
                   </Field>
                   <Field label="Address" required error={rowErrors.address}>
