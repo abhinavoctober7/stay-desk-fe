@@ -43,7 +43,9 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
                 className="flex items-center justify-between gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">{roomType.name}</p>
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {roomType.name} <span className="font-bold text-accent">[{roomCountByTypeId[roomType._id] ?? 0}]</span>
+                  </p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-tertiary">
                       {roomType.basePrice != null ? `₹${roomType.basePrice}` : "No price set"}
@@ -58,12 +60,6 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
                       </span>
                     ))}
                   </div>
-                </div>
-                <div className="shrink-0 text-center">
-                  <p className="text-xl font-bold leading-none text-foreground">{roomCountByTypeId[roomType._id] ?? 0}</p>
-                  <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted">
-                    {(roomCountByTypeId[roomType._id] ?? 0) === 1 ? "Room" : "Rooms"}
-                  </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <button
