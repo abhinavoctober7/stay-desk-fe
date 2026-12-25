@@ -164,6 +164,34 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     return body
   }
 
+  const roomOptions = rooms.map((room) => ({
+    value: room._id,
+    label: `${room.roomNumber} · ${room.roomTypeId?.name ?? "Unknown type"}`,
+  }))
+
+  // Adults/Children can't exceed what the selected room(s)' room types
+  // actually hold — summed across every selected room, since a booking can
+  // carry more than one. Returns `null` for either cap if no room is
+  // selected yet, or if a selected room's type is missing that occupancy
+  // value (legacy data) — safer to not enforce a cap we can't compute than
+  // to block the user on incomplete data.
+  function computeOccupancyCaps() {
+    const selectedRooms = roomRows.map((row) => rooms.find((r) => r._id === row.roomId)).filter(Boolean)
+    if (selectedRooms.length === 0) return { maxAdults: null, maxChildren: null }
+
+    let maxAdults = 0
+    let maxChildren = 0
+    for (const room of selectedRooms) {
+      const type = room.roomTypeId
+      if (!type || type.maxOccupancy == null) return { maxAdults: null, maxChildren: null }
+      maxAdults += type.maxOccupancy
+      maxChildren += type.maxChildOccupancy ?? 0
+    }
+    return { maxAdults, maxChildren }
+  }
+
+  const { maxAdults, maxChildren } = computeOccupancyCaps()
+
   // Keeps `additionalGuestRows` in sync with a new adults count — trims
   // from (or appends to) the end. Called only once the caller has decided
   // it's safe (no confirmation needed, or the user already confirmed).
@@ -183,7 +211,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   }
 
   function commitAdultsCount(rawValue) {
-    const newCount = Math.max(Math.trunc(Number(rawValue)) || 1, 1)
+    let newCount = Math.max(Math.trunc(Number(rawValue)) || 1, 1)
+    if (maxAdults != null) newCount = Math.min(newCount, maxAdults)
     const targetExtra = Math.max(newCount - 1, 0)
     if (targetExtra >= additionalGuestRows.length) {
       applyAdultsCount(newCount)
@@ -207,10 +236,16 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     setAdultsDraft(String(adultsCount))
   }, [adultsCount])
 
-  const roomOptions = rooms.map((room) => ({
-    value: room._id,
-    label: `${room.roomNumber} · ${room.roomTypeId?.name ?? "Unknown type"}`,
-  }))
+  // Clamps Adults/Children down whenever the selected rooms' combined
+  // capacity shrinks below the current count (e.g. a room gets swapped for
+  // a smaller type, or removed). Adults goes through `commitAdultsCount` so
+  // trimming additional-guest rows still gets the same data-loss confirm
+  // as a manual edit would.
+  useEffect(() => {
+    if (maxAdults != null && adultsCount > maxAdults) commitAdultsCount(maxAdults)
+    if (maxChildren != null && childrenCount > maxChildren) setChildrenCount(maxChildren)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maxAdults, maxChildren])
 
   const updateRoomRow = (id, patch) => {
     setRoomRows((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
@@ -406,6 +441,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           onStepClick={(step) => setCurrentStep(step)}
         />
 
+        <div className="flex min-h-[560px] flex-col gap-4">
         {currentStep === 1 && (
           <>
             <GuestDetailFields
@@ -470,10 +506,15 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Adults" required hint="Includes the main guest.">
+              <Field
+                label="Adults"
+                required
+                hint={`Includes the main guest.${maxAdults != null ? ` Max ${maxAdults} for the selected room(s).` : ""}`}
+              >
                 <TextInput
                   type="number"
                   min="1"
+                  max={maxAdults ?? undefined}
                   value={adultsDraft}
                   onChange={(e) => setAdultsDraft(e.target.value)}
                   onBlur={(e) => commitAdultsCount(e.target.value)}
@@ -482,12 +523,17 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   }}
                 />
               </Field>
-              <Field label="Children">
+              <Field label="Children" hint={maxChildren != null ? `Max ${maxChildren} for the selected room(s).` : undefined}>
                 <TextInput
                   type="number"
                   min="0"
+                  max={maxChildren ?? undefined}
                   value={childrenCount}
-                  onChange={(e) => setChildrenCount(Math.max(Math.trunc(Number(e.target.value)) || 0, 0))}
+                  onChange={(e) => {
+                    let next = Math.max(Math.trunc(Number(e.target.value)) || 0, 0)
+                    if (maxChildren != null) next = Math.min(next, maxChildren)
+                    setChildrenCount(next)
+                  }}
                 />
               </Field>
             </div>
@@ -580,6 +626,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             </div>
           </>
         )}
+        </div>
 
         {error && <ErrorMessage message={error} />}
       </div>
