@@ -227,16 +227,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     }
   }
 
-  // Commits on blur/Enter rather than every keystroke — otherwise typing
-  // "12" would momentarily apply as "1" and could trigger the data-loss
-  // confirm dialog before the second digit lands. The draft re-syncs to
-  // `adultsCount` whenever it changes from elsewhere (a per-row delete, or
-  // confirming the dialog above).
-  const [adultsDraft, setAdultsDraft] = useState(String(adultsCount))
-  useEffect(() => {
-    setAdultsDraft(String(adultsCount))
-  }, [adultsCount])
-
   // Clamps Adults/Children down whenever the selected rooms' combined
   // capacity shrinks below the current count (e.g. a room gets swapped for
   // a smaller type, or removed). Adults goes through `commitAdultsCount` so
@@ -516,17 +506,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   decrementDisabled={adultsCount <= 1}
                   incrementDisabled={maxAdults != null && adultsCount >= maxAdults}
                 >
-                  <TextInput
-                    type="number"
-                    min="1"
-                    max={maxAdults ?? undefined}
-                    value={adultsDraft}
-                    onChange={(e) => setAdultsDraft(e.target.value)}
-                    onBlur={(e) => commitAdultsCount(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") e.currentTarget.blur()
-                    }}
-                  />
+                  <TextInput type="number" readOnly value={adultsCount} className="cursor-default text-center" />
                 </CounterInput>
               </Field>
               <Field label="Children" hint={maxChildren != null ? `Max ${maxChildren} for the selected room(s).` : undefined}>
@@ -536,17 +516,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   decrementDisabled={childrenCount <= 0}
                   incrementDisabled={maxChildren != null && childrenCount >= maxChildren}
                 >
-                  <TextInput
-                    type="number"
-                    min="0"
-                    max={maxChildren ?? undefined}
-                    value={childrenCount}
-                    onChange={(e) => {
-                      let next = Math.max(Math.trunc(Number(e.target.value)) || 0, 0)
-                      if (maxChildren != null) next = Math.min(next, maxChildren)
-                      setChildrenCount(next)
-                    }}
-                  />
+                  <TextInput type="number" readOnly value={childrenCount} className="cursor-default text-center" />
                 </CounterInput>
               </Field>
             </div>
