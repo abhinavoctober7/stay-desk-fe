@@ -3,6 +3,7 @@ import Modal from "./Modal"
 import WizardSteps from "./WizardSteps"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
+import CounterInput from "./CounterInput"
 import { Field, Toggle, CurrencyInput, TextInput } from "./FormControls"
 import GuestDetailFields, {
   ERROR_CLASS,
@@ -509,30 +510,44 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 required
                 hint={`Includes the main guest.${maxAdults != null ? ` Max ${maxAdults} for the selected room(s).` : ""}`}
               >
-                <TextInput
-                  type="number"
-                  min="1"
-                  max={maxAdults ?? undefined}
-                  value={adultsDraft}
-                  onChange={(e) => setAdultsDraft(e.target.value)}
-                  onBlur={(e) => commitAdultsCount(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur()
-                  }}
-                />
+                <CounterInput
+                  onDecrement={() => commitAdultsCount(adultsCount - 1)}
+                  onIncrement={() => commitAdultsCount(adultsCount + 1)}
+                  decrementDisabled={adultsCount <= 1}
+                  incrementDisabled={maxAdults != null && adultsCount >= maxAdults}
+                >
+                  <TextInput
+                    type="number"
+                    min="1"
+                    max={maxAdults ?? undefined}
+                    value={adultsDraft}
+                    onChange={(e) => setAdultsDraft(e.target.value)}
+                    onBlur={(e) => commitAdultsCount(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur()
+                    }}
+                  />
+                </CounterInput>
               </Field>
               <Field label="Children" hint={maxChildren != null ? `Max ${maxChildren} for the selected room(s).` : undefined}>
-                <TextInput
-                  type="number"
-                  min="0"
-                  max={maxChildren ?? undefined}
-                  value={childrenCount}
-                  onChange={(e) => {
-                    let next = Math.max(Math.trunc(Number(e.target.value)) || 0, 0)
-                    if (maxChildren != null) next = Math.min(next, maxChildren)
-                    setChildrenCount(next)
-                  }}
-                />
+                <CounterInput
+                  onDecrement={() => setChildrenCount((n) => Math.max(n - 1, 0))}
+                  onIncrement={() => setChildrenCount((n) => (maxChildren != null ? Math.min(n + 1, maxChildren) : n + 1))}
+                  decrementDisabled={childrenCount <= 0}
+                  incrementDisabled={maxChildren != null && childrenCount >= maxChildren}
+                >
+                  <TextInput
+                    type="number"
+                    min="0"
+                    max={maxChildren ?? undefined}
+                    value={childrenCount}
+                    onChange={(e) => {
+                      let next = Math.max(Math.trunc(Number(e.target.value)) || 0, 0)
+                      if (maxChildren != null) next = Math.min(next, maxChildren)
+                      setChildrenCount(next)
+                    }}
+                  />
+                </CounterInput>
               </Field>
             </div>
           </>

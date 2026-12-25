@@ -58,6 +58,14 @@ export function PlusIcon({ className }) {
   )
 }
 
+export function MinusIcon({ className }) {
+  return (
+    <NavIcon className={className}>
+      <path d="M5 12h14" />
+    </NavIcon>
+  )
+}
+
 // Chevron down — dropdown affordance (e.g. the property switcher).
 export function ChevronDownIcon({ className }) {
   return (
