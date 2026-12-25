@@ -11,12 +11,16 @@ import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
 import { useCreateReservationMutation, useCreateGuestMutation } from "../store/apiSlice"
-import { addDays, nightsBetween } from "../lib/date"
+import { addDays, nightsBetween, toISODate } from "../lib/date"
 import { computePricingPreview } from "../lib/gst"
 
 // Matches Form.jsx's ERROR_CLASS — red border + ring, kept local here since
 // this modal is hand-built JSX rather than the config-driven Form system.
 const ERROR_CLASS = "!border-danger focus:!border-danger focus:!ring-danger/30"
+// No back-dated bookings — computed once per modal instance rather than on
+// every render, so it doesn't drift mid-edit if the modal's left open
+// across midnight.
+const TODAY_ISO = toISODate(new Date())
 
 function emptyFieldErrors() {
   return { guests: {}, rooms: {}, checkInDate: null, checkOutDate: null }
@@ -175,6 +179,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     let checkInDateError = null
     let checkOutDateError = null
     if (!checkInDate) checkInDateError = "Select a check-in date."
+    else if (checkInDate < TODAY_ISO) checkInDateError = "Can't be in the past."
     if (!checkOutDate) checkOutDateError = "Select a check-out date."
     if (checkInDate && checkOutDate && nights < 1) checkOutDateError = "Must be after check-in date."
 
@@ -330,6 +335,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             <DatePicker
               value={checkInDate}
               error={Boolean(fieldErrors.checkInDate)}
+              minDateIso={TODAY_ISO}
               onChange={(iso) => {
                 setCheckInDate(iso)
                 if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
@@ -341,7 +347,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             <DatePicker
               value={checkOutDate}
               error={Boolean(fieldErrors.checkOutDate)}
-              minDateIso={checkInDate ? addDays(checkInDate, 1) : undefined}
+              minDateIso={checkInDate ? addDays(checkInDate, 1) : TODAY_ISO}
               onChange={(iso) => {
                 setCheckOutDate(iso)
                 setFieldErrors((prev) => (prev.checkOutDate ? { ...prev, checkOutDate: null } : prev))
