@@ -3,12 +3,17 @@ import Modal from "./Modal"
 import StatusBadge from "./StatusBadge"
 import ErrorMessage from "./ErrorMessage"
 import SecondaryButton from "./SecondaryButton"
+import PrimaryButton from "./PrimaryButton"
 import Spinner from "./Spinner"
-import { TextArea } from "./FormControls"
+import Dropdown from "./Dropdown"
+import { TextArea, TextInput } from "./FormControls"
 import {
   useCancelReservationMutation,
   useCheckInReservationMutation,
   useCheckOutReservationMutation,
+  useAddReservationPaymentMutation,
+  useAddReservationChargeMutation,
+  useAddReservationDiscountMutation,
 } from "../store/apiSlice"
 import { formatDisplayDate } from "../lib/date"
 
@@ -17,11 +22,20 @@ function formatDateTime(value) {
   return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
 }
 
-// PRD.md §4.4 detail view + cancel, plus minimal check-in/check-out actions
-// (not the full Guest Check-in/Out module, PRD.md §4.5 — just enough to
-// drive the two automatic room-status transitions in PRD.md §4.2).
-// Authorization here = any signed-in staff user, same as every other
-// tenant-scoped action in this app — there's no separate approval step built.
+const PAYMENT_METHOD_OPTIONS = [
+  { value: "cash", label: "Cash" },
+  { value: "upi", label: "UPI" },
+  { value: "card", label: "Card" },
+  { value: "bank_transfer", label: "Bank Transfer" },
+  { value: "other", label: "Other" },
+]
+const PAYMENT_METHOD_LABELS = Object.fromEntries(PAYMENT_METHOD_OPTIONS.map((o) => [o.value, o.label]))
+
+// PRD.md §4.4 detail view + cancel, minimal check-in/check-out actions (not
+// the full Guest Check-in/Out module, PRD.md §4.5), plus the Booking Module
+// payment ledger — "Cash In", ad-hoc charges and discounts against the
+// booking's balance. Authorization here = any signed-in staff user, same as
+// every other tenant-scoped action in this app.
 export default function ReservationDetailModal({ reservation, onClose, onChanged }) {
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState("")
@@ -31,9 +45,23 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
   const [checkOutReservation, { isLoading: checkingOut }] = useCheckOutReservationMutation()
   const submitting = isCancelSubmitting || checkingIn || checkingOut
 
+  // "charge" | "discount" | "payment" | null — only one inline ledger form
+  // open at a time, toggled by the action row below the summary.
+  const [activeAction, setActiveAction] = useState(null)
+  const [ledgerLabel, setLedgerLabel] = useState("")
+  const [ledgerAmount, setLedgerAmount] = useState("")
+  const [ledgerNote, setLedgerNote] = useState("")
+  const [paymentMethod, setPaymentMethod] = useState("cash")
+  const [ledgerError, setLedgerError] = useState("")
+  const [addPayment, { isLoading: addingPayment }] = useAddReservationPaymentMutation()
+  const [addCharge, { isLoading: addingCharge }] = useAddReservationChargeMutation()
+  const [addDiscount, { isLoading: addingDiscount }] = useAddReservationDiscountMutation()
+  const ledgerSubmitting = addingPayment || addingCharge || addingDiscount
+
   const canCancel = reservation.status === "confirmed"
   const canCheckIn = reservation.status === "confirmed"
   const canCheckOut = reservation.status === "checked_in"
+  const canEditLedger = reservation.status !== "cancelled"
 
   const handleCancel = async () => {
     setError("")
@@ -65,6 +93,60 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
     }
   }
 
+  const resetLedgerForm = () => {
+    setActiveAction(null)
+    setLedgerLabel("")
+    setLedgerAmount("")
+    setLedgerNote("")
+    setPaymentMethod("cash")
+    setLedgerError("")
+  }
+
+  const toggleLedgerAction = (action) => {
+    resetLedgerForm()
+    if (action !== activeAction) setActiveAction(action)
+  }
+
+  const handleLedgerSubmit = async () => {
+    setLedgerError("")
+    const amount = Number(ledgerAmount)
+
+    if (activeAction === "payment") {
+      if (!Number.isFinite(amount) || amount <= 0) return setLedgerError("Enter a valid payment amount.")
+      try {
+        const { reservation: updated } = await addPayment({
+          id: reservation._id,
+          amount,
+          method: paymentMethod,
+          note: ledgerNote.trim() || undefined,
+        }).unwrap()
+        onChanged(updated)
+        resetLedgerForm()
+      } catch (err) {
+        setLedgerError(err.message)
+      }
+      return
+    }
+
+    const label = ledgerLabel.trim()
+    if (!label) return setLedgerError(`Enter a label for the ${activeAction}.`)
+    if (!Number.isFinite(amount) || amount <= 0) return setLedgerError(`Enter a valid ${activeAction} amount.`)
+
+    try {
+      const mutate = activeAction === "charge" ? addCharge : addDiscount
+      const { reservation: updated } = await mutate({ id: reservation._id, label, amount }).unwrap()
+      onChanged(updated)
+      resetLedgerForm()
+    } catch (err) {
+      setLedgerError(err.message)
+    }
+  }
+
+  const charges = reservation.charges ?? []
+  const discounts = reservation.discounts ?? []
+  const payments = reservation.payments ?? []
+  const amountPaid = reservation.advancePaid + payments.reduce((sum, p) => sum + p.amount, 0)
+
   return (
     <Modal title={reservation.reservationCode} onClose={onClose}>
       <div className="flex flex-col gap-5">
@@ -91,18 +173,17 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
 
         <div>
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Rooms</p>
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {reservation.rooms.map((room, i) => {
               const checkedInAt = formatDateTime(room.checkIn?.actualDatetime)
               const checkedOutAt = formatDateTime(room.checkOut?.actualDatetime)
               return (
                 <div key={i} className="rounded-md border border-border px-3.5 py-2.5 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-foreground">
-                      Room {room.roomId?.roomNumber} · {room.roomTypeId?.name}
-                    </span>
+                    <span className="font-medium text-foreground">Room {room.roomId?.roomNumber}</span>
                     <span className="text-muted">₹{room.nightlyRate.toLocaleString("en-IN")}/night</span>
                   </div>
+                  <p className="mt-0.5 text-xs text-muted">{room.roomTypeId?.name}</p>
                   {(checkedInAt || checkedOutAt) && (
                     <p className="mt-1 text-xs text-muted">
                       {checkedInAt && <>Checked in {checkedInAt}</>}
@@ -117,26 +198,130 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
         </div>
 
         <div className="flex flex-col gap-1.5 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
+          <p className="mb-0.5 text-xs font-medium uppercase tracking-wide text-muted">Payment Summary</p>
+
           <div className="flex justify-between text-tertiary">
-            <span>Subtotal</span>
+            <span>Room Charges</span>
             <span>₹{reservation.pricing.subtotal.toLocaleString("en-IN")}</span>
           </div>
-          <div className="flex justify-between text-tertiary">
-            <span>Tax</span>
-            <span>₹{reservation.pricing.taxAmount.toLocaleString("en-IN")}</span>
-          </div>
-          <div className="flex justify-between font-medium text-foreground">
-            <span>Total</span>
+          {/* Legacy reservations created before tax configuration was removed
+              still carry a nonzero taxAmount — shown for historical accuracy,
+              hidden for every new booking (always 0). */}
+          {reservation.pricing.taxAmount > 0 && (
+            <div className="flex justify-between text-tertiary">
+              <span>Tax</span>
+              <span>₹{reservation.pricing.taxAmount.toLocaleString("en-IN")}</span>
+            </div>
+          )}
+          {charges.map((charge, i) => (
+            <div key={`charge-${i}`} className="flex justify-between text-tertiary">
+              <span>{charge.label}</span>
+              <span>+₹{charge.amount.toLocaleString("en-IN")}</span>
+            </div>
+          ))}
+          {discounts.map((discount, i) => (
+            <div key={`discount-${i}`} className="flex justify-between text-tertiary">
+              <span>{discount.label}</span>
+              <span>-₹{discount.amount.toLocaleString("en-IN")}</span>
+            </div>
+          ))}
+
+          <div className="flex justify-between border-t border-border pt-1.5 font-medium text-foreground">
+            <span>Total Amount</span>
             <span>₹{reservation.pricing.totalAmount.toLocaleString("en-IN")}</span>
           </div>
-          <div className="flex justify-between border-t border-border pt-1.5 text-tertiary">
-            <span>Advance Paid</span>
-            <span>₹{reservation.advancePaid.toLocaleString("en-IN")}</span>
+          <div className="flex justify-between text-tertiary">
+            <span>Amount Paid</span>
+            <span>₹{amountPaid.toLocaleString("en-IN")}</span>
           </div>
           <div className="flex justify-between font-medium text-warning">
-            <span>Balance Due</span>
+            <span>Payment Due</span>
             <span>₹{reservation.balanceDue.toLocaleString("en-IN")}</span>
           </div>
+
+          {payments.length > 0 && (
+            <div className="mt-1 flex flex-col gap-1 border-t border-border pt-1.5">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted">Payments</p>
+              {payments.map((payment, i) => (
+                <div key={i} className="flex justify-between gap-3 text-xs text-tertiary">
+                  <span className="truncate">
+                    {formatDateTime(payment.recordedAt)} · {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                    {payment.note ? ` — ${payment.note}` : ""}
+                  </span>
+                  <span className="shrink-0">₹{payment.amount.toLocaleString("en-IN")}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {canEditLedger && (
+            <div className="mt-2 flex flex-wrap gap-2 border-t border-border pt-2.5">
+              <button
+                type="button"
+                onClick={() => toggleLedgerAction("charge")}
+                className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-border-hover"
+              >
+                + Add Charge
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLedgerAction("discount")}
+                className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-border-hover"
+              >
+                + Add Discount
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLedgerAction("payment")}
+                className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-border-hover"
+              >
+                Cash In
+              </button>
+            </div>
+          )}
+
+          {activeAction && (
+            <div className="mt-2 flex flex-col gap-2 border-t border-border pt-2.5">
+              {(activeAction === "charge" || activeAction === "discount") && (
+                <>
+                  <TextInput
+                    placeholder={activeAction === "charge" ? "Charge label (e.g. Room Service)" : "Discount label (e.g. Loyalty Discount)"}
+                    value={ledgerLabel}
+                    onChange={(e) => setLedgerLabel(e.target.value)}
+                  />
+                  <TextInput
+                    type="number"
+                    min="0"
+                    placeholder="Amount"
+                    value={ledgerAmount}
+                    onChange={(e) => setLedgerAmount(e.target.value)}
+                  />
+                </>
+              )}
+              {activeAction === "payment" && (
+                <>
+                  <TextInput
+                    type="number"
+                    min="0"
+                    placeholder="Amount received"
+                    value={ledgerAmount}
+                    onChange={(e) => setLedgerAmount(e.target.value)}
+                  />
+                  <Dropdown value={paymentMethod} onChange={setPaymentMethod} options={PAYMENT_METHOD_OPTIONS} />
+                  <TextInput placeholder="Note (optional)" value={ledgerNote} onChange={(e) => setLedgerNote(e.target.value)} />
+                </>
+              )}
+              {ledgerError && <ErrorMessage message={ledgerError} />}
+              <div className="flex gap-2">
+                <SecondaryButton type="button" onClick={resetLedgerForm} className="!w-auto px-4">
+                  Cancel
+                </SecondaryButton>
+                <PrimaryButton type="button" onClick={handleLedgerSubmit} loading={ledgerSubmitting} className="!w-auto px-4">
+                  Save
+                </PrimaryButton>
+              </div>
+            </div>
+          )}
         </div>
 
         {reservation.status === "cancelled" && reservation.cancellationReason && (
@@ -176,7 +361,7 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
                   // FormControls.jsx.
                   <div className="shrink-0">
                     <SecondaryButton type="button" onClick={() => setCancelling(true)} className="px-4">
-                      Cancel Reservation
+                      Cancel Booking
                     </SecondaryButton>
                   </div>
                 )}

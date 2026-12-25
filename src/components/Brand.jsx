@@ -1,6 +1,6 @@
 import { Sunburst } from "./icons"
 
-// STAY DESK brand lockup: coral sunburst + wordmark + tagline.
+// STAY PILOT brand lockup: coral sunburst + wordmark + tagline.
 export default function Brand() {
   return (
     <>
@@ -10,7 +10,7 @@ export default function Brand() {
           className="whitespace-nowrap text-2xl font-bold tracking-tight text-foreground"
           style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
         >
-          STAY DESK
+          STAY PILOT
         </span>
         <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">
           Property Management System

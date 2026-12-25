@@ -21,10 +21,13 @@ const SUCCESS_MESSAGES = {
   deleteRoom: "Room removed",
   updateRoomStatus: "Room status updated",
   createGuest: "Guest added",
-  createReservation: "Reservation created",
-  cancelReservation: "Reservation cancelled",
+  createReservation: "Booking created",
+  cancelReservation: "Booking cancelled",
   checkInReservation: "Guest checked in",
   checkOutReservation: "Guest checked out",
+  addReservationPayment: "Payment recorded",
+  addReservationCharge: "Charge added",
+  addReservationDiscount: "Discount added",
 }
 
 // Every toast is colored purely by the API call's outcome — green for any

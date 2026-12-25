@@ -1,17 +1,11 @@
 // Declarative config for Property Settings §1 "Property info & contact
 // details", §2 "Check-in / check-out timings" and §8 "Invoice
-// configuration" (PRD.md §4.8, SCHEMA.md §4 `properties`). §4 "Tax
-// configuration" and §6 "Rooms" are dynamic — built directly in
-// PropertySettings.jsx, not here. §7 "Branding", §9 "Payment methods" and
-// §10 "Notification preferences" aren't built.
+// configuration" (PRD.md §4.8, SCHEMA.md §4 `properties`). §6 "Rooms" is
+// dynamic — built directly in PropertySettings.jsx, not here. §7 "Branding",
+// §9 "Payment methods" and §10 "Notification preferences" aren't built.
 
 import { INDIAN_STATES_AND_UTS } from "../lib/indianStates"
 import { INDIAN_CITIES } from "../lib/indianCities"
-
-// Mirrors backend/src/controllers/property.controller.js TAX_TYPES — "flat"
-// is still accepted server-side (for any pre-existing rows), just not
-// offered as a choice here.
-export const TAX_TYPE_OPTIONS = [{ value: "percentage", label: "Percentage (%)" }]
 
 export const propertySettingsFormConfig = {
   sections: [

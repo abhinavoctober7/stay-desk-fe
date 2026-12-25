@@ -30,6 +30,7 @@ const DEFAULT_TONE = "bg-nav-surface text-tertiary"
 
 const LABELS = {
   fee_pending: "Fee Pending",
+  confirmed: "Upcoming",
 }
 
 function label(status) {

@@ -10,9 +10,9 @@ export default function Billing() {
       />
       <ComingSoon
         items={[
-          "Reservation invoices, advance, partial and full payments",
+          "Booking invoices, advance, partial and full payments",
           "Multiple payment methods and transaction history",
-          "Outstanding balance calculation and applied taxes",
+          "Outstanding balance calculation",
           "Final checkout bills, refunds and payment adjustments",
           "PDF invoice downloads; filter by date, property and status",
         ]}

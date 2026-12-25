@@ -7,26 +7,24 @@ import SecondaryButton from "../components/SecondaryButton"
 import Stepper from "../components/Stepper"
 import RoomTypesCard from "../components/RoomTypesCard"
 import RoomsCard from "../components/RoomsCard"
-import TaxConfigurationCard from "../components/TaxConfigurationCard"
 import CreatePropertyCard from "../components/CreatePropertyCard"
 import Skeleton from "../components/Skeleton"
 import { validateForm } from "../lib/validators"
 import { useGetPropertyQuery, useUpdatePropertyMutation, useListRoomTypesQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
-import { propertySettingsFormConfig, TAX_TYPE_OPTIONS } from "./propertySettingsFormConfig"
+import { propertySettingsFormConfig } from "./propertySettingsFormConfig"
 
 // Wizard breakdown of PRD.md §4.8's items (minus §7 "Branding", §9 "Payment
 // methods" and §10 "Notification preferences" — none built) into four
 // steps. Each entry's index lines up with STEPS below; the strings are the
 // `Form` section titles (propertySettingsFormConfig.js) that belong to that
-// step — Tax Configuration and Room Types/Rooms aren't `Form` sections at
-// all (they're their own cards), so they're wired in directly by step
-// index instead.
+// step — Room Types/Rooms aren't `Form` sections at all (they're their own
+// cards), so they're wired in directly by step index instead.
 function stepStorageKey(propertyId) {
   return `stayDesk:propertySettingsStep:${propertyId}`
 }
 
-const STEPS = ["Property Details", "Room Types", "Rooms", "Tax & Invoicing"]
+const STEPS = ["Property Details", "Room Types", "Rooms", "Invoicing"]
 const STEP_SECTION_TITLES = [
   ["Property Information", "Address", "Check-in / Check-out"],
   [],
@@ -45,11 +43,6 @@ function valuesFromProperty(property) {
     },
     checkInTime: property?.checkInTime ?? "",
     checkOutTime: property?.checkOutTime ?? "",
-    taxConfig: (property?.taxConfig ?? []).map((tax) => ({
-      name: tax.name ?? "",
-      rate: tax.rate != null ? String(tax.rate) : "",
-      type: tax.type ?? "percentage",
-    })),
     invoiceConfig: {
       numberPrefix: property?.invoiceConfig?.numberPrefix ?? "",
       startingNumber: property?.invoiceConfig?.startingNumber != null ? String(property.invoiceConfig.startingNumber) : "",
@@ -69,20 +62,6 @@ function stepForField(fieldName) {
     if (stepIndex !== -1) return stepIndex
   }
   return 0
-}
-
-// Validates tax rows and coerces `rate` back to a Number for the API.
-// Returns { error } on the first bad row, or { value }.
-function sanitizeTaxConfig(taxConfig) {
-  const value = []
-  for (const tax of taxConfig) {
-    const name = tax.name.trim()
-    const rate = Number(tax.rate)
-    if (!name) return { error: "Enter a name for every tax." }
-    if (!Number.isFinite(rate) || rate < 0) return { error: "Enter a valid tax rate." }
-    value.push({ name, rate, type: tax.type })
-  }
-  return { value }
 }
 
 function PropertySettingsSkeleton() {
@@ -108,9 +87,9 @@ function PropertySettingsSkeleton() {
 }
 
 // Property Settings §1 "Property info & contact details", §2 "Check-in /
-// check-out timings", §4 "Tax configuration", §6 "Room & room-type
-// management" and §8 "Invoice configuration" (PRD.md §4.8). §7 "Branding",
-// §9 "Payment methods" and §10 "Notification preferences" aren't built.
+// check-out timings", §6 "Room & room-type management" and §8 "Invoice
+// configuration" (PRD.md §4.8). §7 "Branding", §9 "Payment methods" and §10
+// "Notification preferences" aren't built.
 //
 // Room types/rooms (RoomTypesCard/RoomsCard) are separate from the Property
 // document's own fields — each add/delete hits the API immediately (their
@@ -128,7 +107,6 @@ export default function PropertySettings() {
   const [values, setValues] = useState(valuesFromProperty(null))
   const [errors, setErrors] = useState({})
   const [step, setStep] = useState(0)
-  const [deletingTaxIndex, setDeletingTaxIndex] = useState(null)
 
   const { data: propertyData, isLoading: loadingProperty, isError: propertyFetchFailed } = useGetPropertyQuery(
     selectedId,
@@ -190,38 +168,6 @@ export default function PropertySettings() {
     })
   }
 
-  const addTaxRow = () => {
-    setValues((v) => ({ ...v, taxConfig: [...v.taxConfig, { name: "", rate: "", type: "percentage" }] }))
-  }
-
-  // Unlike add/edit (which stay local until "Save Changes"), a confirmed tax
-  // row removal persists immediately — same immediate-API-call + toast
-  // pattern as Room Types/Rooms delete, instead of waiting for the next save.
-  const deleteTaxRow = async (index) => {
-    const nextTaxConfig = values.taxConfig.filter((_, i) => i !== index)
-    const taxResult = sanitizeTaxConfig(nextTaxConfig)
-    if (taxResult.error) {
-      toast.error(taxResult.error)
-      return
-    }
-    setDeletingTaxIndex(index)
-    try {
-      const { property } = await updateProperty({ id: selectedId, ...values, taxConfig: taxResult.value }).unwrap()
-      setValues(valuesFromProperty(property))
-    } catch {
-      // handled by toastMiddleware
-    } finally {
-      setDeletingTaxIndex(null)
-    }
-  }
-
-  const updateTaxRow = (index, field, value) => {
-    setValues((v) => ({
-      ...v,
-      taxConfig: v.taxConfig.map((tax, i) => (i === index ? { ...tax, [field]: value } : tax)),
-    }))
-  }
-
   const handleSave = async () => {
     const found = validateForm(propertySettingsFormConfig, values)
     setErrors(found)
@@ -232,21 +178,14 @@ export default function PropertySettings() {
       return
     }
 
-    const taxResult = sanitizeTaxConfig(values.taxConfig)
-    if (taxResult.error) {
-      toast.error(taxResult.error)
-      setStep(3) // "Tax & Invoicing"
-      return
-    }
-
     try {
-      const { property } = await updateProperty({ id: selectedId, ...values, taxConfig: taxResult.value }).unwrap()
+      const { property } = await updateProperty({ id: selectedId, ...values }).unwrap()
       setValues(valuesFromProperty(property))
       // Behaves like "Next" on success — advances to the following step.
       // No separate "Saved" message; arriving at the next step is the
       // confirmation. Save failures already surface via the global toast
       // middleware (toastMiddleware.js) — no need to duplicate. From the
-      // last step ("Tax & Invoicing"), a successful save is the end of the
+      // last step ("Invoicing"), a successful save is the end of the
       // wizard — send the user to the Hotel Dashboard instead of no-op
       // clamping on the same step.
       if (step === STEPS.length - 1) {
@@ -282,25 +221,7 @@ export default function PropertySettings() {
 
       <div className="flex-1 space-y-4">
         {stepFormConfig.sections.length > 0 && (
-          <Form
-            config={stepFormConfig}
-            values={values}
-            onChange={handleChange}
-            errors={errors}
-            footer={
-              step === 3 && (
-                <TaxConfigurationCard
-                  bare
-                  taxConfig={values.taxConfig}
-                  taxTypeOptions={TAX_TYPE_OPTIONS}
-                  onAddRow={addTaxRow}
-                  onConfirmRemove={deleteTaxRow}
-                  deletingIndex={deletingTaxIndex}
-                  onUpdateRow={updateTaxRow}
-                />
-              )
-            }
-          />
+          <Form config={stepFormConfig} values={values} onChange={handleChange} errors={errors} />
         )}
 
         {step === 1 && (

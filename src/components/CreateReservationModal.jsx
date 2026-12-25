@@ -10,7 +10,7 @@ import ErrorMessage from "./ErrorMessage"
 import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
-import { useGetPropertyQuery, useCreateReservationMutation } from "../store/apiSlice"
+import { useCreateReservationMutation } from "../store/apiSlice"
 import { addDays, nightsBetween } from "../lib/date"
 
 function emptyRow() {
@@ -18,7 +18,7 @@ function emptyRow() {
 }
 
 // PRD.md §4.4 "Create new reservations" — guest, property/room selection,
-// multi-room support, nightly pricing, tax, advance payment. Availability
+// multi-room support, nightly pricing, advance payment. Availability
 // conflicts are rejected server-side (the authoritative check); this modal
 // doesn't pre-filter rooms by date, it surfaces the server's rejection.
 export default function CreateReservationModal({ propertyId, rooms, onCreated, onClose }) {
@@ -30,9 +30,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [error, setError] = useState("")
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState(null)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
-
-  const { data: propertyData } = useGetPropertyQuery(propertyId, { skip: !propertyId })
-  const taxConfig = propertyData?.property?.taxConfig ?? []
 
   const roomOptions = rooms.map((room) => ({
     value: room._id,
@@ -50,8 +47,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
   const nights = nightsBetween(checkInDate, checkOutDate)
   const subtotal = roomRows.reduce((sum, row) => sum + (Number(row.nightlyRate) || 0) * Math.max(nights, 0), 0)
-  const taxAmount = taxConfig.reduce((sum, tax) => sum + (tax.type === "percentage" ? (subtotal * tax.rate) / 100 : tax.rate), 0)
-  const totalAmount = subtotal + taxAmount
 
   const handleSubmit = async () => {
     setError("")
@@ -80,7 +75,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
   return (
     <Modal
-      title="New Reservation"
+      title="New Booking"
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-3">
@@ -88,7 +83,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             Cancel
           </SecondaryButton>
           <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
-            Create Reservation
+            Create Booking
           </PrimaryButton>
         </div>
       }
@@ -143,17 +138,9 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
         {nights > 0 && (
           <div className="flex flex-col gap-1 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
-            <div className="flex justify-between text-tertiary">
-              <span>Subtotal ({nights} night{nights !== 1 ? "s" : ""})</span>
+            <div className="flex justify-between font-medium text-foreground">
+              <span>Total ({nights} night{nights !== 1 ? "s" : ""})</span>
               <span>₹{subtotal.toLocaleString("en-IN")}</span>
-            </div>
-            <div className="flex justify-between text-tertiary">
-              <span>Tax</span>
-              <span>₹{taxAmount.toLocaleString("en-IN")}</span>
-            </div>
-            <div className="flex justify-between border-t border-border pt-1 font-medium text-foreground">
-              <span>Total</span>
-              <span>₹{totalAmount.toLocaleString("en-IN")}</span>
             </div>
           </div>
         )}

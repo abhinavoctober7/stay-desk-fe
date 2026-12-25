@@ -12,7 +12,7 @@ export default function Dashboard() {
         items={[
           "Total, available, occupied, dirty and maintenance rooms",
           "Today's arrivals and departures",
-          "Currently checked-in guests and upcoming reservations",
+          "Currently checked-in guests and upcoming bookings",
           "Today's collection and outstanding payment balance",
           "Occupancy percentage and recent hotel activities",
         ]}

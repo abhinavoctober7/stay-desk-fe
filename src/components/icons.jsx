@@ -1,6 +1,6 @@
 // Shared inline SVG icon set for the app.
 
-// STAY DESK brand mark — an 8-spoke coral sunburst.
+// STAY PILOT brand mark — an 8-spoke coral sunburst.
 export function Sunburst({ className = "h-8 w-8 text-accent" }) {
   return (
     <svg

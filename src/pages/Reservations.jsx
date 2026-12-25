@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react"
 import Card from "../components/Card"
-import Dropdown from "../components/Dropdown"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
 import ReservationRow from "../components/ReservationRow"
@@ -12,20 +11,26 @@ import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 import { formatGroupHeading } from "../lib/date"
 
-const STATUS_OPTIONS = [
-  { value: "", label: "All Statuses" },
-  { value: "confirmed", label: "Confirmed" },
-  { value: "checked_in", label: "Checked In" },
-  { value: "checked_out", label: "Checked Out" },
-  { value: "cancelled", label: "Cancelled" },
+// Status tabs rather than a dropdown filter — mirrors how front-desk staff
+// actually think about a booking list ("who's arriving", "who's in-house",
+// "what's done"), not a flat status enum. "History" merges checked_out and
+// cancelled since neither needs further action.
+const STATUS_TABS = [
+  { key: "upcoming", label: "Upcoming", statuses: ["confirmed"] },
+  { key: "checked_in", label: "Checked In", statuses: ["checked_in"] },
+  { key: "history", label: "History", statuses: ["checked_out", "cancelled"] },
 ]
 
 function ReservationsSkeleton() {
   return (
     <>
+      <div className="mb-4 flex gap-4 border-b border-border">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="mb-2 h-5 w-24" />
+        ))}
+      </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Skeleton className="h-10 min-w-[220px] flex-1" />
-        <Skeleton className="h-10 w-48" />
         <Skeleton className="ml-auto h-10 w-36" />
       </div>
       <div className="flex flex-col gap-6">
@@ -48,37 +53,48 @@ function ReservationsSkeleton() {
 export default function Reservations() {
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
   const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState("")
+  const [activeTab, setActiveTab] = useState(STATUS_TABS[0].key)
 
   const [showCreate, setShowCreate] = useState(false)
   const [selectedReservation, setSelectedReservation] = useState(null)
 
+  // Status filtering happens client-side (below) so every tab's count can be
+  // shown at once — the server only needs to apply the search term.
   const {
     data: reservationsData,
     isLoading: loadingReservations,
     isError: reservationsFetchFailed,
-  } = useListReservationsQuery(
-    { propertyId: selectedId, status: statusFilter, search },
-    { skip: !selectedId }
-  )
+  } = useListReservationsQuery({ propertyId: selectedId, search }, { skip: !selectedId })
   const { data: roomsData, isLoading: loadingRooms } = useListRoomsQuery(selectedId, { skip: !selectedId })
   const reservations = reservationsData?.reservations ?? []
   const rooms = roomsData?.rooms ?? []
   const loading = loadingReservations || loadingRooms
-  const error = reservationsFetchFailed ? "Couldn't load reservations." : ""
+  const error = reservationsFetchFailed ? "Couldn't load bookings." : ""
+
+  const tabCounts = useMemo(() => {
+    const counts = {}
+    for (const tab of STATUS_TABS) counts[tab.key] = reservations.filter((r) => tab.statuses.includes(r.status)).length
+    return counts
+  }, [reservations])
+
+  const activeStatuses = STATUS_TABS.find((tab) => tab.key === activeTab)?.statuses ?? []
+  const visibleReservations = useMemo(
+    () => reservations.filter((r) => activeStatuses.includes(r.status)),
+    [reservations, activeStatuses]
+  )
 
   // Grouped by check-in date (backend already sorts `reservations` by
   // checkInDate desc) so the list reads as "who's arriving when" rather than
   // a flat, date-repeating table.
   const reservationsByDate = useMemo(() => {
     const groups = new Map()
-    for (const reservation of reservations) {
+    for (const reservation of visibleReservations) {
       const dateKey = reservation.checkInDate.slice(0, 10)
       if (!groups.has(dateKey)) groups.set(dateKey, [])
       groups.get(dateKey).push(reservation)
     }
     return [...groups.entries()]
-  }, [reservations])
+  }, [visibleReservations])
 
   if (propertiesLoading || loading) return <ReservationsSkeleton />
 
@@ -98,12 +114,27 @@ export default function Reservations() {
         </div>
       )}
 
+      <div className="mb-4 flex gap-4 border-b border-border">
+        {STATUS_TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 px-1 py-2 text-sm font-medium transition ${
+              activeTab === tab.key
+                ? "border-accent text-foreground"
+                : "border-transparent text-muted hover:text-foreground"
+            }`}
+          >
+            {tab.label}
+            <span className="text-xs text-muted">({tabCounts[tab.key] ?? 0})</span>
+          </button>
+        ))}
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="min-w-[220px] flex-1">
-          <TextInput placeholder="Search guest, phone, or reservation code" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
-        <div className="w-48">
-          <Dropdown value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} />
+          <TextInput placeholder="Search guest, phone, or booking code" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <button
           type="button"
@@ -111,17 +142,17 @@ export default function Reservations() {
           disabled={rooms.length === 0}
           className="ml-auto rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
-          + New Reservation
+          + New Booking
         </button>
       </div>
 
       {rooms.length === 0 ? (
         <Card>
-          <p className="text-sm text-muted">Add rooms in Property Settings before creating reservations.</p>
+          <p className="text-sm text-muted">Add rooms in Property Settings before creating bookings.</p>
         </Card>
-      ) : reservations.length === 0 ? (
+      ) : visibleReservations.length === 0 ? (
         <Card>
-          <p className="text-sm text-muted">No reservations match these filters.</p>
+          <p className="text-sm text-muted">No bookings match these filters.</p>
         </Card>
       ) : (
         <div className="flex flex-col gap-6">

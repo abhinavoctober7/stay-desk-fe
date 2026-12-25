@@ -7,9 +7,14 @@ import { formatDisplayDate, nightsBetween } from "../lib/date"
 // heading (see Reservations.jsx), so the date range would be redundant there
 // — pass `showDates={false}` to show a night count instead.
 export default function ReservationRow({ reservation, onClick, showDates = true }) {
-  const roomLabel = reservation.rooms
-    .map((r) => r.roomId?.roomNumber ?? "—")
-    .join(", ")
+  // Grouped by room type ("Classic Room ×2, Deluxe Room ×1") rather than a
+  // raw room-number list — reads better once a booking spans many rooms.
+  const roomTypeCounts = new Map()
+  for (const room of reservation.rooms) {
+    const name = room.roomTypeId?.name ?? "Room"
+    roomTypeCounts.set(name, (roomTypeCounts.get(name) ?? 0) + 1)
+  }
+  const roomLabel = [...roomTypeCounts.entries()].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(", ")
   const checkIn = reservation.checkInDate?.slice(0, 10)
   const checkOut = reservation.checkOutDate?.slice(0, 10)
   const nights = nightsBetween(checkIn, checkOut)
@@ -26,7 +31,7 @@ export default function ReservationRow({ reservation, onClick, showDates = true 
           <span className="shrink-0 font-mono text-xs text-muted">{reservation.reservationCode}</span>
         </div>
         <p className="truncate text-xs text-muted">
-          Room {roomLabel} ·{" "}
+          {roomLabel} ·{" "}
           {showDates
             ? `${formatDisplayDate(checkIn)} → ${formatDisplayDate(checkOut)}`
             : `${nights} night${nights !== 1 ? "s" : ""}`}

@@ -316,7 +316,6 @@ Manages property-specific configurations.
 - Room amenities and capacity
 - Floor management
 - Check-in and check-out timings
-- Tax configurations
 - Currency settings
 - Payment method configuration
 - Cancellation policies

@@ -16,7 +16,7 @@
   font-display: swap;
 }
 
-/* ── STAY DESK theme tokens — see THEME.md at the project root ───────── */
+/* ── STAY PILOT theme tokens — see THEME.md at the project root ───────── */
 :root {
   --background: #1a1a18; /* app shell background */
   --surface: #30302e; /* cards / panels */
@@ -31,7 +31,7 @@
   --tertiary: #c9c7bd; /* body text on dark rows, inactive nav */
   --label: #cdcbc1; /* form field labels */
   --placeholder: #6a685f;
-  --accent: #d97757; /* STAY DESK coral */
+  --accent: #d97757; /* STAY PILOT coral */
   --accent-hover: #c45e3f;
   --danger: #e06c5b;
   --danger-hover: #c9584a;

@@ -125,9 +125,6 @@ Hotel properties under a tenant.
   check_in_time: String,        // "14:00"
   check_out_time: String,       // "11:00"
   currency: String,
-  tax_config: [                 // embedded — small, property-specific
-    { name: String, rate: Number, type: String } // type: "percentage" | "flat"
-  ],
   invoice_config: {              // defaults for the eventual Invoices module (§12) —
     number_prefix: String,       // "INV-" — not invoices themselves
     starting_number: Number,
@@ -317,12 +314,28 @@ Core reservation document. Room allocations embedded; check-in/check-out tracked
   ],
   pricing: {
     subtotal: Number,
-    tax_amount: Number,
-    total_amount: Number,
+    tax_amount: Number,           // property-level tax configuration was removed; always 0 on bookings
+                                   // created after that change — nonzero only on pre-existing records
+    total_amount: Number,         // subtotal + tax_amount + sum(charges) - sum(discounts)
     currency: String
   },
   advance_paid: Number,
   balance_due: Number,
+  payments: [                    // embedded — "Cash In" ledger, additional payments after creation
+    {
+      amount: Number,
+      method: String,            // "cash" | "upi" | "card" | "bank_transfer" | "other"
+      note: String,
+      recorded_at: Date,
+      recorded_by: ObjectId      // ref: users
+    }
+  ],
+  charges: [                     // embedded — ad-hoc post-booking charges (room service, late checkout, ...)
+    { label: String, amount: Number, added_at: Date }
+  ],
+  discounts: [                   // embedded — ad-hoc post-booking discounts
+    { label: String, amount: Number, added_at: Date }
+  ],
   cancellation_reason: String,
   created_by: ObjectId,          // ref: users
   created_at: Date,
@@ -332,7 +345,7 @@ Core reservation document. Room allocations embedded; check-in/check-out tracked
 
 **Indexes:** `{ tenant_id: 1, property_id: 1 }` · `{ reservation_code: 1 }` unique · `{ property_id: 1, check_in_date: 1, check_out_date: 1 }` · `{ "rooms.room_id": 1, check_in_date: 1, check_out_date: 1 }` (for overlap/availability checks)
 
-> **Design note:** `reservation_rooms`, `check_ins`, and `check_outs` (three separate SQL tables) are embedded as a `rooms[]` array on the reservation — they are always created, read, and updated together with the reservation and never queried independently at scale.
+> **Design note:** `reservation_rooms`, `check_ins`, and `check_outs` (three separate SQL tables) are embedded as a `rooms[]` array on the reservation — they are always created, read, and updated together with the reservation and never queried independently at scale. `payments`/`charges`/`discounts` follow the same reasoning for the Booking Module's payment ledger — they're 1:1 with their reservation and always read alongside it, unlike the dedicated `payments` collection below (§11), which remains unbuilt and would be for reporting that spans reservations/date ranges.
 
 ---
 

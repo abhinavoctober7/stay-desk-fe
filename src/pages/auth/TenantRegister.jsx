@@ -102,7 +102,7 @@ export default function TenantRegister() {
             className="mt-4 text-3xl text-foreground"
             style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
           >
-            Welcome To STAY DESK
+            Welcome To STAY PILOT
           </h1>
           <p className="mt-3 text-sm text-muted">
             {getPath(tenant, "name")} is set up. Next, select a subscription plan and

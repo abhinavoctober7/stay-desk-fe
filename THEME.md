@@ -1,4 +1,4 @@
-# STAY DESK — UI Theme Specification
+# STAY PILOT — UI Theme Specification
 
 **Vibe:** Claude.ai-style dark warm-charcoal theme. Flat, high-contrast, minimal shadows, generous rounded corners, coral accent, serif wordmark against sans-serif UI.
 
@@ -91,7 +91,7 @@ danger:  text-[#e06c5b] hover:border-[#e06c5b]
 
 - **UI font:** Geist Sans (variable), fallback `Arial, Helvetica, sans-serif`. Mono variant loaded but not visibly used.
 - **Brand/display font:** Serif — `font-family: Georgia, 'Times New Roman', serif` — used **only** for:
-  - The "STAY DESK" wordmark (`text-2xl font-bold tracking-tight`)
+  - The "STAY PILOT" wordmark (`text-2xl font-bold tracking-tight`)
   - A page's hero greeting heading (`text-3xl`, not bold)
 - **Tagline:** `text-[10px] font-semibold uppercase tracking-[0.22em] text-[#8c8a80]`
 - **Body copy sizes:** `text-xs` (11–12px, muted meta/labels), `text-sm` (14px, default body/buttons), `text-base` (16px, nav items/page titles), `text-lg` (detail page H1), `text-xl` (OTP-style digit input).
@@ -169,7 +169,7 @@ All icons are hand-written inline SVG (no icon library), `viewBox="0 0 24 24"`. 
 
 ## 6. Brand identity
 
-- **Name:** "STAY DESK", tagline **"Property Management System"**.
+- **Name:** "STAY PILOT", tagline **"Property Management System"**.
 - **Logo:** 8-spoke coral sunburst icon + serif wordmark, stacked tagline below in tracked-out uppercase.
 - **Favicon:** the same sunburst, coral stroke on transparent background.
 
@@ -189,7 +189,7 @@ All icons are hand-written inline SVG (no icon library), `viewBox="0 0 24 24"`. 
 
 ## Project-specific notes
 
-- Brand wordmark is **"STAY DESK"**; tagline is **"Property Management System"** (not the gym tagline this spec was originally authored against).
+- Brand wordmark is **"STAY PILOT"**; tagline is **"Property Management System"** (not the gym tagline this spec was originally authored against).
 - Sidebar modules are the Hotel Operations module list from `PRD.md` §4 — see `frontend/src/components/Sidebar.jsx`.
 - Where the token file (§1 CSS custom properties) and the literal-hex table disagree (e.g. `--background` vs `#1a1a18`), this project follows the **literal/rendered hex table**, since that reflects what actually ships on screen.
 - Shared primitives living under `frontend/src/components/`: `Brand`, `Header`, `HeaderUser`, `Avatar`, `Sidebar`, `PrimaryButton`, `SecondaryButton`, `Card`, `StatusBadge`. Build new UI by composing these before writing new one-off styles.

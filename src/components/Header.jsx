@@ -1,6 +1,6 @@
 import Brand from "./Brand"
 
-// Shared top bar: STAY DESK brand lockup on the left, an optional centered
+// Shared top bar: STAY PILOT brand lockup on the left, an optional centered
 // slot (e.g. the property switcher), and optional actions on the right.
 // A 3-column grid (rather than flex `justify-between`) keeps `center` truly
 // centered regardless of how wide the left/right content is.

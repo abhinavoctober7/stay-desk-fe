@@ -2,13 +2,13 @@
 
 **Module:** Property Settings (`frontend/src/pages/PropertySettings.jsx`)
 **Status:** Implemented, as of this session's changes
-**Scope of this document:** Everything built or changed in the Property Settings module and its directly-owned sub-components (Room Types, Rooms, Tax & Invoicing) during this session. Sidebar/layout-wide changes (sidebar collapse toggle, app-wide property persistence) are referenced only where they affect this module's own behavior (step persistence).
+**Scope of this document:** Everything built or changed in the Property Settings module and its directly-owned sub-components (Room Types, Rooms, Invoicing) during this session. Sidebar/layout-wide changes (sidebar collapse toggle, app-wide property persistence) are referenced only where they affect this module's own behavior (step persistence). Tax Configuration (originally step 3, merged with Invoicing) was later removed in full — frontend, backend schema/controller, and docs — and is documented here only where its removal affects this module's current shape.
 
 ---
 
 ## 1. Overview
 
-Property Settings is a 4-step wizard for configuring a single property end-to-end: basic info/address/check-in-out, room types, individual rooms, and tax/invoicing defaults. It replaces what was originally a single long form with a guided, validated, step-by-step flow, and brings Room Types and Rooms up to full CRUD (previously add/delete only) with search, filtering, bulk creation, and safety guards against deleting things still in use.
+Property Settings is a 4-step wizard for configuring a single property end-to-end: basic info/address/check-in-out, room types, individual rooms, and invoicing defaults. It replaces what was originally a single long form with a guided, validated, step-by-step flow, and brings Room Types and Rooms up to full CRUD (previously add/delete only) with search, filtering, bulk creation, and safety guards against deleting things still in use.
 
 ## 2. Goals
 
@@ -22,13 +22,11 @@ Property Settings is a 4-step wizard for configuring a single property end-to-en
 
 ### 3.1 In scope (built this session)
 
-- 4-step wizard: **Property Details → Room Types → Rooms → Tax & Invoicing**.
+- 4-step wizard: **Property Details → Room Types → Rooms → Invoicing**.
 - Full CRUD (create, edit, delete with guard, search/filter) for Room Types and Rooms.
 - Bulk ("range") room creation.
-- Merged Invoice Configuration + Tax Configuration into a single step/card.
 - GST Number field with format validation.
 - Regex-restricted Invoice Number Prefix.
-- Tax type restricted to Percentage only (Flat Amount removed from the UI).
 - Occupied-room delete protection.
 - Step and selected-property persistence across a hard refresh.
 - Redirect to Hotel Dashboard on completing the wizard.
@@ -45,6 +43,7 @@ The following fields existed at some point this session and were **deliberately 
 - Payment Methods
 - Notification Preferences
 - Room-level `capacity` and `amenities` (these now live only on the Room Type; a Room no longer overrides them)
+- Tax Configuration (property-level `taxConfig[]`, the Tax Configuration card, tax type selection) — removed in full after initially shipping as part of this module, including its effect on reservation pricing (`pricing.taxAmount` is now always `0` on new bookings; see Booking Module PRD for the payment ledger that replaced per-booking tax math)
 
 These are **not** planned for reintroduction as part of this module; if needed later, treat as a new feature request.
 
@@ -55,12 +54,12 @@ These are **not** planned for reintroduction as part of this module; if needed l
 | 0 | Property Details | Property Information, Address, Check-in/Check-out |
 | 1 | Room Types | Room Types list + add/edit/delete |
 | 2 | Rooms | Rooms list + add/edit/delete + search/filter |
-| 3 | Tax & Invoicing | Invoice Configuration + Tax Configuration (one merged card) |
+| 3 | Invoicing | Invoice Configuration |
 
 **Navigation rules:**
 - The step indicator (`Stepper`) is **display-only** — clicking a step number does *not* jump to it. The only way to move between steps is the `Back` / `Save & Continue` footer buttons, so a step's own validation can't be skipped.
 - `Save & Continue` validates the current step, persists it via `PATCH /api/properties/:id`, and advances to the next step on success.
-- On the last step ("Tax & Invoicing"), the button reads `Save Changes`; a successful save **redirects to the Hotel Dashboard (`/`)** instead of staying on the page.
+- On the last step ("Invoicing"), the button reads `Save Changes`; a successful save **redirects to the Hotel Dashboard (`/`)** instead of staying on the page.
 - A validation failure jumps to the first step containing an invalid field and highlights it inline (red border + message under the field) — there is no separate top-of-page error banner.
 - **Persistence across refresh:** both the selected property and the current wizard step are persisted to `localStorage` (scoped per-property for the step), so reloading the page mid-wizard returns the user to the same property and the same step they were on, rather than resetting to the first property / step 0.
 
@@ -113,9 +112,7 @@ Rooms are also their own collection, persisting immediately. Requires at least o
 
 **No capacity/amenities on Room** — these are read from the Room Type only; a room doesn't override them.
 
-## 8. Step 3 — Tax & Invoicing
-
-Invoice Configuration and Tax Configuration are rendered as a **single merged card** (one border, one set of section dividers) rather than two separate cards.
+## 8. Step 3 — Invoicing
 
 **Invoice Configuration** (one row of three fields, plus a full-width textarea):
 - `invoiceConfig.numberPrefix` — letters, numbers, and hyphens only (regex-enforced both client and server side), ≤20 characters.
@@ -123,16 +120,13 @@ Invoice Configuration and Tax Configuration are rendered as a **single merged ca
 - `invoiceConfig.gstNumber` — must match the 15-character GSTIN format if provided (regex-validated client and server side); stored uppercased.
 - `invoiceConfig.footerText` — free text, ≤2000 characters.
 
-**Tax Configuration:**
-- Rows of `name` (text), `rate` (number ≥ 0), and `type`.
-- `type` is shown as a **static, non-interactive label** reading "Percentage (%)" — the UI no longer offers "Flat Amount" as a choice. (The backend still accepts `"flat"` for any pre-existing rows; it's simply not offered going forward.)
-- Rows are added/removed client-side and saved together with the rest of the property on "Save Changes" (not per-row API calls, since tax config is embedded in the Property document).
+Tax Configuration previously lived on this step (merged into one card with Invoice Configuration) but was removed in full — see §3.2.
 
 ## 9. API Surface
 
 | Method | Path | Purpose |
 |---|---|---|
-| `PATCH` | `/api/properties/:id` | Save name/address/check-in-out/taxConfig/invoiceConfig |
+| `PATCH` | `/api/properties/:id` | Save name/address/check-in-out/invoiceConfig |
 | `GET` | `/api/room-types?propertyId=` | List active room types |
 | `POST` | `/api/room-types` | Create a room type |
 | `PATCH` | `/api/room-types/:id` | Update a room type |
@@ -156,11 +150,10 @@ All endpoints are tenant- and property-scoped server-side — a request can't re
 - **`AmenitiesInput`** — reusable chip-tag picker (used by both Room Type add/edit).
 - **`ConfirmDialog`** — generic confirm/cancel modal, used for all destructive actions in this module.
 - **`DigitsInput`** — reusable digit-only text input (keystroke/paste filtered, OS shortcuts preserved); used for Floor and Postal Code.
-- **`Dropdown`** — reworked to render its popover in a portal positioned from the trigger's live bounding rect, so it's never clipped inside a modal's scroll container; gained opt-in `searchable` and `clearable` props (off by default so required selects like the property switcher, tax type, and room-type picker can't be accidentally cleared).
+- **`Dropdown`** — reworked to render its popover in a portal positioned from the trigger's live bounding rect, so it's never clipped inside a modal's scroll container; gained opt-in `searchable` and `clearable` props (off by default so required selects like the property switcher and room-type picker can't be accidentally cleared).
 - **`Stepper`** — now purely a progress indicator; step-jump-by-click was removed to force validation order.
 
 ## 12. Known Limitations / Not Covered
 
 - Branding, Payment Methods, and Notification Preferences remain unbuilt (removed from scope, not deferred mid-build).
-- Tax type is effectively locked to "Percentage" going forward; flat-amount taxes are a backend-only legacy possibility, not user-creatable.
 - Bulk room creation is capped at 50 per request and processes sequentially (not a transaction) — a conflict stops the batch but does not roll back rooms already created in that batch.

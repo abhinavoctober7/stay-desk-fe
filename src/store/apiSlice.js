@@ -17,7 +17,7 @@ async function baseQueryWithNormalizedErrors(args, api, extraOptions) {
   return result
 }
 
-// Single RTK Query slice for the whole STAY DESK API. `credentials: "include"`
+// Single RTK Query slice for the whole STAY PILOT API. `credentials: "include"`
 // is what makes the httpOnly session cookie round-trip between the Vite
 // dev server (localhost:5173) and this API (localhost:4000) — see
 // backend/README.md.
@@ -169,9 +169,9 @@ export const apiSlice = createApi({
       providesTags: (result) =>
         result?.reservations
           ? [
-              ...result.reservations.map((r) => ({ type: "Reservation", id: r._id })),
-              { type: "Reservation", id: "LIST" },
-            ]
+            ...result.reservations.map((r) => ({ type: "Reservation", id: r._id })),
+            { type: "Reservation", id: "LIST" },
+          ]
           : [{ type: "Reservation", id: "LIST" }],
     }),
     getReservation: builder.query({
@@ -207,6 +207,27 @@ export const apiSlice = createApi({
         { type: "Room", id: "LIST" },
       ],
     }),
+    addReservationPayment: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/payments`, method: "POST", body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+      ],
+    }),
+    addReservationCharge: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/charges`, method: "POST", body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+      ],
+    }),
+    addReservationDiscount: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/discounts`, method: "POST", body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+      ],
+    }),
   }),
 })
 
@@ -239,4 +260,7 @@ export const {
   useCancelReservationMutation,
   useCheckInReservationMutation,
   useCheckOutReservationMutation,
+  useAddReservationPaymentMutation,
+  useAddReservationChargeMutation,
+  useAddReservationDiscountMutation,
 } = apiSlice

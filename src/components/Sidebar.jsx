@@ -20,7 +20,7 @@ const MAIN_NAV = [
   { label: "Hotel Dashboard", href: "/", Icon: GridIcon },
   { label: "Room Status", href: "/room-status", Icon: BedIcon },
   { label: "Stay Calendar", href: "/stay-calendar", Icon: CalendarIcon },
-  { label: "Reservations", href: "/reservations", Icon: ReservationIcon },
+  { label: "Bookings", href: "/reservations", Icon: ReservationIcon },
   { label: "Guest Check-in/Out", href: "/guest-check-in-out", Icon: CheckInIcon },
   { label: "Billing & Payments", href: "/billing", Icon: ReceiptIcon },
   { label: "Users & Roles", href: "/users-roles", Icon: UsersIcon },
