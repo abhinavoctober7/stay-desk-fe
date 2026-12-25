@@ -28,19 +28,37 @@ export function hasAnyGuestData(guest) {
   )
 }
 
-// Front scan is mandatory (ID proof on file), back is optional. Shared by
-// Create Booking's main-guest step and its additional-guests step — both
-// collect the exact same fields for a person.
-export function validateGuestFields(guest) {
+// Front scan is mandatory (ID proof on file), back is optional, for the
+// main guest. Shared by Create Booking's main-guest step and its
+// additional-guests step — both collect the same fields for a person, but
+// additional guests (`required: false`) are entirely optional: an empty
+// field is fine, but whatever IS filled in still has to be well-formed.
+export function validateGuestFields(guest, { required = true } = {}) {
   const errors = {}
-  if (!guest.name || guest.name.trim().length < 2) errors.name = "Enter the guest's name."
-  if (!/^\d{10}$/.test(guest.phone.trim())) errors.phone = "Enter a valid 10-digit phone number."
-  if (!/^\d{12}$/.test(guest.aadhaarNumber)) errors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
-  if (!guest.address || guest.address.trim().length < 5) errors.address = "Enter the guest's address."
-  else if (guest.address.trim().split(/\s+/).filter(Boolean).length > ADDRESS_MAX_WORDS) {
-    errors.address = `Keep the address to ${ADDRESS_MAX_WORDS} words or fewer.`
+  if (required && (!guest.name || guest.name.trim().length < 2)) errors.name = "Enter the guest's name."
+
+  if (guest.phone.trim()) {
+    if (!/^\d{10}$/.test(guest.phone.trim())) errors.phone = "Enter a valid 10-digit phone number."
+  } else if (required) {
+    errors.phone = "Enter a valid 10-digit phone number."
   }
-  if (!guest.idScanFrontFile) errors.idScanFrontFile = "Upload the front side of the Aadhaar card."
+
+  if (guest.aadhaarNumber) {
+    if (!/^\d{12}$/.test(guest.aadhaarNumber)) errors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
+  } else if (required) {
+    errors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
+  }
+
+  if (guest.address && guest.address.trim()) {
+    if (guest.address.trim().length < 5) errors.address = "Enter the guest's address."
+    else if (guest.address.trim().split(/\s+/).filter(Boolean).length > ADDRESS_MAX_WORDS) {
+      errors.address = `Keep the address to ${ADDRESS_MAX_WORDS} words or fewer.`
+    }
+  } else if (required) {
+    errors.address = "Enter the guest's address."
+  }
+
+  if (required && !guest.idScanFrontFile) errors.idScanFrontFile = "Upload the front side of the Aadhaar card."
   return errors
 }
 
@@ -59,7 +77,7 @@ export function mergeExtractedGuestFields(guest, fields) {
 // One guest's full detail set (Aadhaar scans, name, phone, Aadhaar number,
 // address) — shared by the Create Booking wizard's main-guest step and its
 // additional-guests step, since both collect identical fields.
-export default function GuestDetailFields({ value, errors = {}, onChange, onExtracted, title, onRemove }) {
+export default function GuestDetailFields({ value, errors = {}, onChange, onExtracted, title, onRemove, required = true }) {
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-3.5">
       {(title || onRemove) && (
@@ -70,7 +88,7 @@ export default function GuestDetailFields({ value, errors = {}, onChange, onExtr
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Aadhaar Card Scan (Front)" required error={errors.idScanFrontFile}>
+        <Field label="Aadhaar Card Scan (Front)" required={required} error={errors.idScanFrontFile}>
           <AadhaarScanInput
             label="Upload Front Side"
             side="front"
@@ -89,7 +107,7 @@ export default function GuestDetailFields({ value, errors = {}, onChange, onExtr
           />
         </Field>
       </div>
-      <Field label="Guest Name" required error={errors.name}>
+      <Field label="Guest Name" required={required} error={errors.name}>
         <TextInput
           placeholder="Guest name"
           value={value.name}
@@ -97,17 +115,17 @@ export default function GuestDetailFields({ value, errors = {}, onChange, onExtr
           onChange={(e) => onChange({ name: e.target.value })}
         />
       </Field>
-      <Field label="Phone Number" required error={errors.phone}>
+      <Field label="Phone Number" required={required} error={errors.phone}>
         <PhoneInput value={value.phone} error={Boolean(errors.phone)} onChange={(v) => onChange({ phone: v })} />
       </Field>
-      <Field label="Aadhaar Number" required error={errors.aadhaarNumber}>
+      <Field label="Aadhaar Number" required={required} error={errors.aadhaarNumber}>
         <AadhaarNumberInput
           value={value.aadhaarNumber}
           className={errors.aadhaarNumber ? ERROR_CLASS : ""}
           onChange={(v) => onChange({ aadhaarNumber: v })}
         />
       </Field>
-      <Field label="Address" required error={errors.address}>
+      <Field label="Address" required={required} error={errors.address}>
         <TextArea
           rows={2}
           placeholder="Address"

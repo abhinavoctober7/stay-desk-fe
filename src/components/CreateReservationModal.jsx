@@ -304,7 +304,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     if (step === 3) {
       const guestErrors = {}
       for (const row of additionalGuestRows) {
-        const rowErrors = validateGuestFields(row)
+        const rowErrors = validateGuestFields(row, { required: false })
         if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
       }
       setFieldErrors((prev) => ({ ...prev, guests: guestErrors }))
@@ -332,7 +332,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     const roomErrors = computeRoomErrors()
     const guestErrors = {}
     for (const row of additionalGuestRows) {
-      const rowErrors = validateGuestFields(row)
+      const rowErrors = validateGuestFields(row, { required: false })
       if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
     }
     const { checkInDateError, checkOutDateError } = computeDateErrors()
@@ -351,9 +351,13 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     if (Object.keys(guestErrors).length > 0) return setCurrentStep(3)
     if (checkInDateError || checkOutDateError) return setCurrentStep(4)
 
+    // Additional guests are entirely optional — a row left blank (no name)
+    // just isn't saved at all, rather than becoming a nameless Guest record.
+    const additionalGuestsToSave = additionalGuestRows.filter((row) => row.name && row.name.trim().length >= 2)
+
     const guestIds = []
     try {
-      for (const guest of [mainGuest, ...additionalGuestRows]) {
+      for (const guest of [mainGuest, ...additionalGuestsToSave]) {
         const { guest: created } = await createGuest(buildGuestBody(guest)).unwrap()
         guestIds.push(created._id)
       }
@@ -547,6 +551,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                     onChange={(patch) => updateAdditionalGuestRow(row.id, patch)}
                     onExtracted={(fields) => mergeExtractedFieldsForAdditionalRow(row.id, fields)}
                     onRemove={() => setPendingRemoveGuestId(row.id)}
+                    required={false}
                   />
                 ))}
               </div>
