@@ -23,6 +23,16 @@ const ERROR_CLASS = "!border-danger focus:!border-danger focus:!ring-danger/30"
 // every render, so it doesn't drift mid-edit if the modal's left open
 // across midnight.
 const TODAY_ISO = toISODate(new Date())
+const ADDRESS_MAX_WORDS = 100
+
+// Truncates to the first `maxWords` words — only touches the text once the
+// limit is actually exceeded, so normal typing (including in-progress
+// whitespace) is never interfered with.
+function capWords(text, maxWords) {
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length <= maxWords) return text
+  return words.slice(0, maxWords).join(" ")
+}
 
 function emptyFieldErrors() {
   return { guests: {}, rooms: {}, checkInDate: null, checkOutDate: null }
@@ -98,7 +108,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
               name: fields.name || row.name,
               phone: fields.phone || row.phone,
               aadhaarNumber: fields.aadhaarNumber || row.aadhaarNumber,
-              address: fields.address || row.address,
+              address: fields.address ? capWords(fields.address, ADDRESS_MAX_WORDS) : row.address,
             }
           : row
       )
@@ -166,6 +176,9 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       if (!/^\d{10}$/.test(row.phone.trim())) rowErrors.phone = "Enter a valid 10-digit phone number."
       if (!/^\d{12}$/.test(row.aadhaarNumber)) rowErrors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
       if (!row.address || row.address.trim().length < 5) rowErrors.address = "Enter the guest's address."
+      else if (row.address.trim().split(/\s+/).filter(Boolean).length > ADDRESS_MAX_WORDS) {
+        rowErrors.address = `Keep the address to ${ADDRESS_MAX_WORDS} words or fewer.`
+      }
       if (!row.idScanFrontFile) rowErrors.idScanFrontFile = "Upload the front side of the Aadhaar card."
       if (!row.idScanBackFile) rowErrors.idScanBackFile = "Upload the back side of the Aadhaar card."
       if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
@@ -316,13 +329,13 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                       onChange={(value) => updateGuestRow(row.id, { aadhaarNumber: value })}
                     />
                   </Field>
-                  <Field label="Address" required error={rowErrors.address}>
+                  <Field label="Address" required hint="Max 100 words." error={rowErrors.address}>
                     <TextArea
                       rows={2}
                       placeholder="Address"
                       value={row.address}
                       className={rowErrors.address ? ERROR_CLASS : ""}
-                      onChange={(e) => updateGuestRow(row.id, { address: e.target.value })}
+                      onChange={(e) => updateGuestRow(row.id, { address: capWords(e.target.value, ADDRESS_MAX_WORDS) })}
                     />
                   </Field>
                 </div>
