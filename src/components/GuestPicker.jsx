@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
-import { TextInput } from "./FormControls"
+import { TextInput, TextArea } from "./FormControls"
 import SecondaryButton from "./SecondaryButton"
 import ErrorMessage from "./ErrorMessage"
 import Spinner from "./Spinner"
+import AadhaarScanInput from "./AadhaarScanInput"
 import { useLazySearchGuestsQuery, useCreateGuestMutation } from "../store/apiSlice"
 
 // Search-or-create guest picker — PRD.md §4.4 "Capture guest information and
@@ -15,7 +16,8 @@ export default function GuestPicker({ value, onSelect }) {
   const [results, setResults] = useState([])
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [newGuest, setNewGuest] = useState({ name: "", phone: "", email: "" })
+  const [newGuest, setNewGuest] = useState({ name: "", phone: "", email: "", aadhaarNumber: "", address: "" })
+  const [idScanFile, setIdScanFile] = useState(null)
   const [error, setError] = useState("")
   const rootRef = useRef(null)
   const [searchGuests, { isFetching: searching }] = useLazySearchGuestsQuery()
@@ -51,11 +53,21 @@ export default function GuestPicker({ value, onSelect }) {
       return
     }
     try {
-      const { guest } = await createGuest(newGuest).unwrap()
+      // A scan file means the request has to go as multipart form data (not
+      // JSON) — fetchBaseQuery detects a FormData body and lets the browser
+      // set the multipart content-type/boundary itself.
+      let body = newGuest
+      if (idScanFile) {
+        body = new FormData()
+        Object.entries(newGuest).forEach(([key, value]) => body.append(key, value))
+        body.append("idScan", idScanFile)
+      }
+      const { guest } = await createGuest(body).unwrap()
       onSelect(guest)
       setCreating(false)
       setOpen(false)
-      setNewGuest({ name: "", phone: "", email: "" })
+      setNewGuest({ name: "", phone: "", email: "", aadhaarNumber: "", address: "" })
+      setIdScanFile(null)
       setQuery("")
     } catch (err) {
       setError(err.message)
@@ -146,6 +158,31 @@ export default function GuestPicker({ value, onSelect }) {
                 value={newGuest.email}
                 onChange={(e) => setNewGuest((g) => ({ ...g, email: e.target.value }))}
               />
+
+              <AadhaarScanInput
+                onFileChange={setIdScanFile}
+                onExtracted={(fields) =>
+                  setNewGuest((g) => ({
+                    ...g,
+                    name: fields.name || g.name,
+                    phone: fields.phone || g.phone,
+                    aadhaarNumber: fields.aadhaarNumber || g.aadhaarNumber,
+                    address: fields.address || g.address,
+                  }))
+                }
+              />
+              <TextInput
+                placeholder="Aadhaar number (optional)"
+                value={newGuest.aadhaarNumber}
+                onChange={(e) => setNewGuest((g) => ({ ...g, aadhaarNumber: e.target.value }))}
+              />
+              <TextArea
+                rows={2}
+                placeholder="Address (optional)"
+                value={newGuest.address}
+                onChange={(e) => setNewGuest((g) => ({ ...g, address: e.target.value }))}
+              />
+
               {error && <ErrorMessage message={error} />}
               <div className="flex gap-2">
                 <SecondaryButton type="button" onClick={() => { setCreating(false); setError("") }}>
