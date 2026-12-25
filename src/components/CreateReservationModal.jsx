@@ -329,7 +329,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                       onChange={(value) => updateGuestRow(row.id, { aadhaarNumber: value })}
                     />
                   </Field>
-                  <Field label="Address" required hint="Max 100 words." error={rowErrors.address}>
+                  <Field label="Address" required error={rowErrors.address}>
                     <TextArea
                       rows={2}
                       placeholder="Address"
