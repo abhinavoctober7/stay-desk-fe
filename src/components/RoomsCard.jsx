@@ -82,7 +82,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
         ) : filteredRooms.length === 0 ? (
           <p className="text-sm text-muted">No rooms match your search.</p>
         ) : (
-          <div className="grid grid-cols-1 gap-3">
+          <div className="grid max-h-[480px] grid-cols-1 gap-3 overflow-y-auto pr-1">
             {filteredRooms.map((room) => (
               <div
                 key={room._id}
