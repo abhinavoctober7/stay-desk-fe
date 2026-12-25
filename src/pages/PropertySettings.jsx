@@ -225,7 +225,7 @@ export default function PropertySettings() {
         )}
 
         {step === 1 && (
-          <RoomTypesCard propertyId={selectedId} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
+          <RoomTypesCard propertyId={selectedId} roomTypes={roomTypes} rooms={rooms} loading={loadingRoomTypes || loadingRooms} />
         )}
 
         {step === 2 && (

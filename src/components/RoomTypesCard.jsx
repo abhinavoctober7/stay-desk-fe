@@ -15,12 +15,18 @@ import { useDeleteRoomTypeMutation } from "../store/apiSlice"
 // collection, not a field embedded in the Property document. Adding opens
 // AddRoomTypeModal rather than an inline form; the eye icon opens
 // EditRoomTypeModal to edit an existing one.
-export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
+export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loading }) {
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingRoomType, setEditingRoomType] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
   const { deletingId, handleDelete } = useCrudList()
   const [deleteRoomType] = useDeleteRoomTypeMutation()
+
+  const roomCountByTypeId = rooms.reduce((counts, room) => {
+    const typeId = room.roomTypeId?._id ?? room.roomTypeId
+    if (typeId) counts[typeId] = (counts[typeId] ?? 0) + 1
+    return counts
+  }, {})
 
   return (
     <Card title="Room Types">
@@ -52,6 +58,12 @@ export default function RoomTypesCard({ propertyId, roomTypes, loading }) {
                       </span>
                     ))}
                   </div>
+                </div>
+                <div className="shrink-0 text-center">
+                  <p className="text-xl font-bold leading-none text-foreground">{roomCountByTypeId[roomType._id] ?? 0}</p>
+                  <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted">
+                    {(roomCountByTypeId[roomType._id] ?? 0) === 1 ? "Room" : "Rooms"}
+                  </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <button
