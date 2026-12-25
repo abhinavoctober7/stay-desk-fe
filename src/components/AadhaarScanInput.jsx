@@ -10,7 +10,7 @@ import { useScanAadhaarImageMutation } from "../store/apiSlice"
 // editable in the form afterward. The raw file is handed back separately via
 // `onFileChange` so the caller can upload it alongside the rest of the guest
 // form on final submit.
-export default function AadhaarScanInput({ onExtracted, onFileChange, label = "Upload Aadhaar Card Scan", side }) {
+export default function AadhaarScanInput({ onExtracted, onFileChange, label = "Upload Aadhaar Card Scan", side, invalid = false }) {
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState("")
@@ -59,7 +59,11 @@ export default function AadhaarScanInput({ onExtracted, onFileChange, label = "U
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="flex items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-2.5 text-sm font-medium text-tertiary transition hover:border-border-hover hover:text-foreground"
+          className={`flex items-center justify-center gap-2 rounded-md border border-dashed px-3 py-2.5 text-sm font-medium transition ${
+            invalid
+              ? "border-danger text-danger hover:border-danger"
+              : "border-border text-tertiary hover:border-border-hover hover:text-foreground"
+          }`}
         >
           <UploadIcon className="h-4 w-4" />
           {label}

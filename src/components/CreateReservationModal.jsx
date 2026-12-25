@@ -165,6 +165,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       if (!/^\d{10}$/.test(row.phone.trim())) rowErrors.phone = "Enter a valid 10-digit phone number."
       if (!/^\d{4}\s?\d{4}\s?\d{4}$/.test(row.aadhaarNumber.trim())) rowErrors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
       if (!row.address || row.address.trim().length < 5) rowErrors.address = "Enter the guest's address."
+      if (!row.idScanFrontFile) rowErrors.idScanFrontFile = "Upload the front side of the Aadhaar card."
+      if (!row.idScanBackFile) rowErrors.idScanBackFile = "Upload the back side of the Aadhaar card."
       if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
     }
 
@@ -272,18 +274,20 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Aadhaar Card Scan (Front)">
+                    <Field label="Aadhaar Card Scan (Front)" required error={rowErrors.idScanFrontFile}>
                       <AadhaarScanInput
                         label="Upload Front Side"
                         side="front"
+                        invalid={Boolean(rowErrors.idScanFrontFile)}
                         onFileChange={(file) => updateGuestRow(row.id, { idScanFrontFile: file })}
                         onExtracted={(fields) => mergeExtractedFieldsForRow(row.id, fields)}
                       />
                     </Field>
-                    <Field label="Aadhaar Card Scan (Back)">
+                    <Field label="Aadhaar Card Scan (Back)" required error={rowErrors.idScanBackFile}>
                       <AadhaarScanInput
                         label="Upload Back Side"
                         side="back"
+                        invalid={Boolean(rowErrors.idScanBackFile)}
                         onFileChange={(file) => updateGuestRow(row.id, { idScanBackFile: file })}
                         onExtracted={(fields) => mergeExtractedFieldsForRow(row.id, fields)}
                       />
