@@ -16,6 +16,7 @@ import {
   useAddReservationDiscountMutation,
 } from "../store/apiSlice"
 import { formatDisplayDate } from "../lib/date"
+import { BOOKING_SOURCE_LABELS } from "../lib/reservationOptions"
 
 function formatDateTime(value) {
   if (!value) return null
@@ -183,6 +184,18 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
             <p className="text-xs text-muted">Check-out</p>
             <p className="font-medium text-foreground">{formatDisplayDate(reservation.checkOutDate.slice(0, 10))}</p>
           </div>
+          {reservation.source && (
+            <div>
+              <p className="text-xs text-muted">Source</p>
+              <p className="font-medium text-foreground">{BOOKING_SOURCE_LABELS[reservation.source] ?? reservation.source}</p>
+            </div>
+          )}
+          {reservation.childrenCount > 0 && (
+            <div>
+              <p className="text-xs text-muted">Children</p>
+              <p className="font-medium text-foreground">{reservation.childrenCount}</p>
+            </div>
+          )}
         </div>
 
         {additionalGuests.length > 0 && (

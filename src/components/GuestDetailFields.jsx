@@ -1,0 +1,121 @@
+import AadhaarScanInput from "./AadhaarScanInput"
+import PhoneInput from "./PhoneInput"
+import AadhaarNumberInput from "./AadhaarNumberInput"
+import { TextInput, TextArea, Field } from "./FormControls"
+import DeleteIconButton from "./DeleteIconButton"
+
+// Matches Form.jsx's ERROR_CLASS — red border + ring, kept local here since
+// Create Booking is hand-built JSX rather than the config-driven Form system.
+export const ERROR_CLASS = "!border-danger focus:!border-danger focus:!ring-danger/30"
+export const ADDRESS_MAX_WORDS = 100
+
+// Truncates to the first `maxWords` words — only touches the text once the
+// limit is actually exceeded, so normal typing (including in-progress
+// whitespace) is never interfered with.
+export function capWords(text, maxWords) {
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length <= maxWords) return text
+  return words.slice(0, maxWords).join(" ")
+}
+
+export function makeEmptyGuest() {
+  return { name: "", phone: "", aadhaarNumber: "", address: "", idScanFrontFile: null, idScanBackFile: null }
+}
+
+export function hasAnyGuestData(guest) {
+  return Boolean(
+    guest.name || guest.phone || guest.aadhaarNumber || guest.address || guest.idScanFrontFile || guest.idScanBackFile
+  )
+}
+
+// Front scan is mandatory (ID proof on file), back is optional. Shared by
+// Create Booking's main-guest step and its additional-guests step — both
+// collect the exact same fields for a person.
+export function validateGuestFields(guest) {
+  const errors = {}
+  if (!guest.name || guest.name.trim().length < 2) errors.name = "Enter the guest's name."
+  if (!/^\d{10}$/.test(guest.phone.trim())) errors.phone = "Enter a valid 10-digit phone number."
+  if (!/^\d{12}$/.test(guest.aadhaarNumber)) errors.aadhaarNumber = "Enter a valid 12-digit Aadhaar number."
+  if (!guest.address || guest.address.trim().length < 5) errors.address = "Enter the guest's address."
+  else if (guest.address.trim().split(/\s+/).filter(Boolean).length > ADDRESS_MAX_WORDS) {
+    errors.address = `Keep the address to ${ADDRESS_MAX_WORDS} words or fewer.`
+  }
+  if (!guest.idScanFrontFile) errors.idScanFrontFile = "Upload the front side of the Aadhaar card."
+  return errors
+}
+
+// Merges whichever fields the Aadhaar OCR scan actually extracted into a
+// guest object — never overwrites with a null/missing field.
+export function mergeExtractedGuestFields(guest, fields) {
+  return {
+    ...guest,
+    name: fields.name || guest.name,
+    phone: fields.phone || guest.phone,
+    aadhaarNumber: fields.aadhaarNumber || guest.aadhaarNumber,
+    address: fields.address ? capWords(fields.address, ADDRESS_MAX_WORDS) : guest.address,
+  }
+}
+
+// One guest's full detail set (Aadhaar scans, name, phone, Aadhaar number,
+// address) — shared by the Create Booking wizard's main-guest step and its
+// additional-guests step, since both collect identical fields.
+export default function GuestDetailFields({ value, errors = {}, onChange, onExtracted, title, onRemove }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-border p-3.5">
+      {(title || onRemove) && (
+        <div className="flex items-center justify-between">
+          {title && <p className="text-xs font-medium uppercase tracking-wide text-muted">{title}</p>}
+          {onRemove && <DeleteIconButton label="Remove guest" onClick={onRemove} />}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Aadhaar Card Scan (Front)" required error={errors.idScanFrontFile}>
+          <AadhaarScanInput
+            label="Upload Front Side"
+            side="front"
+            invalid={Boolean(errors.idScanFrontFile)}
+            onFileChange={(file) => onChange({ idScanFrontFile: file })}
+            onExtracted={onExtracted}
+          />
+        </Field>
+        <Field label="Aadhaar Card Scan (Back)" error={errors.idScanBackFile}>
+          <AadhaarScanInput
+            label="Upload Back Side"
+            side="back"
+            invalid={Boolean(errors.idScanBackFile)}
+            onFileChange={(file) => onChange({ idScanBackFile: file })}
+            onExtracted={onExtracted}
+          />
+        </Field>
+      </div>
+      <Field label="Guest Name" required error={errors.name}>
+        <TextInput
+          placeholder="Guest name"
+          value={value.name}
+          className={errors.name ? ERROR_CLASS : ""}
+          onChange={(e) => onChange({ name: e.target.value })}
+        />
+      </Field>
+      <Field label="Phone Number" required error={errors.phone}>
+        <PhoneInput value={value.phone} error={Boolean(errors.phone)} onChange={(v) => onChange({ phone: v })} />
+      </Field>
+      <Field label="Aadhaar Number" required error={errors.aadhaarNumber}>
+        <AadhaarNumberInput
+          value={value.aadhaarNumber}
+          className={errors.aadhaarNumber ? ERROR_CLASS : ""}
+          onChange={(v) => onChange({ aadhaarNumber: v })}
+        />
+      </Field>
+      <Field label="Address" required error={errors.address}>
+        <TextArea
+          rows={2}
+          placeholder="Address"
+          value={value.address}
+          className={errors.address ? ERROR_CLASS : ""}
+          onChange={(e) => onChange({ address: capWords(e.target.value, ADDRESS_MAX_WORDS) })}
+        />
+      </Field>
+    </div>
+  )
+}
