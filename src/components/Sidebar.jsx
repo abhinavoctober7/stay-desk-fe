@@ -9,6 +9,7 @@ import {
   UsersIcon,
   BuildingIcon,
   ChevronLeftIcon,
+  ChevronRightIcon,
 } from "./icons"
 import LogoutButton from "./LogoutButton"
 import PropertySwitcher from "./PropertySwitcher"
@@ -27,13 +28,14 @@ const MAIN_NAV = [
   { label: "Property Settings", href: "/property-settings", Icon: BuildingIcon },
 ]
 
-function NavRow({ href, label, Icon }) {
+function NavRow({ href, label, Icon, collapsed }) {
   return (
     <NavLink
       to={href}
       end={href === "/"}
+      title={collapsed ? label : undefined}
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-lg px-3 py-2 text-base transition-colors ${
+        `flex items-center gap-3 rounded-lg px-3 py-2 text-base transition-colors ${collapsed ? "justify-center" : ""} ${
           isActive
             ? "bg-nav-surface font-medium text-foreground"
             : "text-tertiary hover:bg-nav-surface hover:text-foreground"
@@ -41,39 +43,40 @@ function NavRow({ href, label, Icon }) {
       }
     >
       <Icon className="h-[18px] w-[18px] shrink-0" />
-      <span className="truncate">{label}</span>
+      {!collapsed && <span className="truncate">{label}</span>}
     </NavLink>
   )
 }
 
-// `onHide` is optional — pass it to show a "hide sidebar" chevron, right-
-// aligned, just above the property switcher and its divider line.
-export default function Sidebar({ onHide, className = "" }) {
+// `onHide`/`onShow` toggle between the full labeled rail and a narrow
+// icon-only one — nav items stay mounted and clickable either way, rather
+// than the whole sidebar disappearing behind a floating expand button.
+export default function Sidebar({ collapsed = false, onHide, onShow, className = "" }) {
   return (
     <aside
-      className={`flex h-full w-64 shrink-0 flex-col border-b border-r border-border px-3 pt-4 pb-2 ${className}`}
+      className={`flex h-full ${collapsed ? "w-16" : "w-64"} shrink-0 flex-col border-b border-r border-border px-3 pt-4 pb-2 transition-[width] ${className}`}
     >
       <nav className="mt-2 flex flex-col gap-0.5">
         {MAIN_NAV.map((item) => (
-          <NavRow key={item.href} {...item} />
+          <NavRow key={item.href} {...item} collapsed={collapsed} />
         ))}
       </nav>
 
       <div className="mt-auto flex flex-col gap-2.5">
-        {onHide && (
-          <button
-            type="button"
-            onClick={onHide}
-            aria-label="Hide sidebar"
-            className="flex shrink-0 items-center justify-center self-end rounded-md border border-border bg-nav-surface p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
-          >
-            <ChevronLeftIcon className="h-4 w-4" />
-          </button>
+        <button
+          type="button"
+          onClick={collapsed ? onShow : onHide}
+          aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
+          className={`flex shrink-0 items-center justify-center rounded-md border border-border bg-nav-surface p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground ${collapsed ? "self-center" : "self-end"}`}
+        >
+          {collapsed ? <ChevronRightIcon className="h-4 w-4" /> : <ChevronLeftIcon className="h-4 w-4" />}
+        </button>
+        {!collapsed && (
+          <div className="flex flex-col gap-2.5 border-t border-border pt-2.5">
+            <PropertySwitcher />
+            <LogoutButton />
+          </div>
         )}
-        <div className="flex flex-col gap-2.5 border-t border-border pt-2.5">
-          <PropertySwitcher />
-          <LogoutButton />
-        </div>
       </div>
     </aside>
   )
