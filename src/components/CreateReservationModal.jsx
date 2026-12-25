@@ -264,11 +264,15 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           </div>
         )}
 
-        <Field label="Advance Paid" hint="Optional — amount collected upfront.">
-          <div className="w-40">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium text-label">Advance Paid</p>
+            <p className="mt-1.5 text-xs text-muted">Optional — amount collected upfront.</p>
+          </div>
+          <div className="w-40 shrink-0">
             <TextInput type="number" min="0" placeholder="0" value={advancePaid} onChange={(e) => setAdvancePaid(e.target.value)} />
           </div>
-        </Field>
+        </div>
 
         {error && <ErrorMessage message={error} />}
       </div>
