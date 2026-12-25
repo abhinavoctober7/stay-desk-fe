@@ -147,6 +147,20 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
   const payments = reservation.payments ?? []
   const amountPaid = reservation.advancePaid + payments.reduce((sum, p) => sum + p.amount, 0)
 
+  // Every room carries the same additional-guest list (no per-room
+  // assignment UI), so dedupe across rooms — and exclude the primary guest,
+  // in case they ever end up in the list too.
+  const additionalGuests = []
+  const seenGuestIds = new Set([String(reservation.guestId?._id)])
+  for (const room of reservation.rooms) {
+    for (const guest of room.guestIds ?? []) {
+      if (!seenGuestIds.has(String(guest._id))) {
+        seenGuestIds.add(String(guest._id))
+        additionalGuests.push(guest)
+      }
+    }
+  }
+
   return (
     <Modal title={reservation.reservationCode} onClose={onClose}>
       <div className="flex flex-col gap-5">
@@ -170,6 +184,22 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
             <p className="font-medium text-foreground">{formatDisplayDate(reservation.checkOutDate.slice(0, 10))}</p>
           </div>
         </div>
+
+        {additionalGuests.length > 0 && (
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+              Additional Guests ({additionalGuests.length})
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {additionalGuests.map((guest) => (
+                <div key={guest._id} className="rounded-md border border-border px-3.5 py-2 text-sm">
+                  <p className="font-medium text-foreground">{guest.name}</p>
+                  <p className="text-xs text-muted">{guest.phone || "No contact details"}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div>
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Rooms</p>

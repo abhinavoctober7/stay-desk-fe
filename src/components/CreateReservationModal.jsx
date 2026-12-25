@@ -22,7 +22,7 @@ function emptyNewGuest() {
   return { name: "", phone: "", aadhaarNumber: "", address: "" }
 }
 
-// PRD.md §4.4 "Create new reservations" — guest, property/room selection,
+// PRD.md §4.4 "Create new reservations" — guest(s), property/room selection,
 // multi-room support, nightly pricing, advance payment. Availability
 // conflicts are rejected server-side (the authoritative check); this modal
 // doesn't pre-filter rooms by date, it surfaces the server's rejection.
@@ -36,28 +36,31 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState(null)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
 
-  // Guest fields are entered directly here (no search/select step). Either
-  // click "Add Guest" to save it explicitly ahead of time, or just fill the
-  // fields and submit — "Create Booking" creates the guest inline if none
-  // was saved yet. Aadhaar scans come as a front (photo/name/DOB) and back
-  // (address/QR) pair, so both are accepted and OCR'd independently;
+  // A booking can carry any number of guests — "+ Add Guest" saves whatever
+  // is currently filled in and resets the form for the next one, building up
+  // `guests`. The in-progress form itself doesn't have to be explicitly
+  // added: if it's still filled in (or no guest was added at all) when
+  // "Create Booking" is clicked, it's validated and created as part of
+  // submit, same as the single-guest flow before this. The first guest
+  // becomes the reservation's primary guestId, everyone else rides along as
+  // additionalGuestIds. Aadhaar scans come as a front (photo/name/DOB) and
+  // back (address/QR) pair, so both are accepted and OCR'd independently;
   // whichever side actually contains a given field fills it in.
+  const [guests, setGuests] = useState([])
   const [newGuest, setNewGuest] = useState(emptyNewGuest())
   const [idScanFrontFile, setIdScanFrontFile] = useState(null)
   const [idScanBackFile, setIdScanBackFile] = useState(null)
+  // Bumped on every successful "+ Add Guest" so the two AadhaarScanInput
+  // instances remount fresh — they track their own preview/autofetched
+  // state internally, which resetting the file state here can't clear.
+  const [guestFormKey, setGuestFormKey] = useState(0)
   const [createGuest, { isLoading: creatingGuest }] = useCreateGuestMutation()
-
-  // Set once "Add Guest" succeeds; cleared by any further edit to the guest
-  // fields so a stale guestId never gets submitted for an edited form.
-  const [createdGuestId, setCreatedGuestId] = useState(null)
   const [addGuestError, setAddGuestError] = useState("")
+  const [pendingRemoveGuestIndex, setPendingRemoveGuestIndex] = useState(null)
 
-  const updateGuestField = (patch) => {
-    setNewGuest((g) => ({ ...g, ...patch }))
-    setCreatedGuestId(null)
-  }
+  const updateGuestField = (patch) => setNewGuest((g) => ({ ...g, ...patch }))
 
-  const mergeExtractedFields = (fields) => {
+  const mergeExtractedFields = (fields) =>
     setNewGuest((g) => ({
       ...g,
       name: fields.name || g.name,
@@ -65,8 +68,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       aadhaarNumber: fields.aadhaarNumber || g.aadhaarNumber,
       address: fields.address || g.address,
     }))
-    setCreatedGuestId(null)
-  }
 
   function validateGuestFields() {
     if (!newGuest.name || newGuest.name.trim().length < 2) return "Enter the guest's name."
@@ -88,6 +89,13 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     return body
   }
 
+  const resetGuestForm = () => {
+    setNewGuest(emptyNewGuest())
+    setIdScanFrontFile(null)
+    setIdScanBackFile(null)
+    setGuestFormKey((k) => k + 1)
+  }
+
   const handleAddGuest = async () => {
     setAddGuestError("")
     const validationError = validateGuestFields()
@@ -95,7 +103,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
     try {
       const { guest: created } = await createGuest(buildGuestBody()).unwrap()
-      setCreatedGuestId(created._id)
+      setGuests((list) => [...list, created])
+      resetGuestForm()
     } catch (err) {
       setAddGuestError(err.message)
     }
@@ -124,10 +133,19 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   )
   const balanceDue = Math.max(0, totalAmount - (advancePaid === "" ? 0 : Number(advancePaid) || 0))
 
+  // A guest is still "pending" in the form if any field has something typed
+  // — used to decide whether the in-progress form needs validating/creating
+  // as part of submit (on top of whatever's already in `guests`).
+  const hasPendingGuestInput = Object.values(newGuest).some((value) => value.trim().length > 0)
+
   const handleSubmit = async () => {
     setError("")
-    const guestValidationError = validateGuestFields()
-    if (guestValidationError) return setError(guestValidationError)
+
+    const needsInlineGuest = guests.length === 0 || hasPendingGuestInput
+    if (needsInlineGuest) {
+      const guestValidationError = validateGuestFields()
+      if (guestValidationError) return setError(guestValidationError)
+    }
     if (!checkInDate || !checkOutDate) return setError("Select check-in and check-out dates.")
     if (nights < 1) return setError("Check-out date must be after check-in date.")
     if (roomRows.some((row) => !row.roomId)) return setError("Select a room for every row.")
@@ -135,21 +153,24 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       return setError("Enter a valid nightly rate for every room.")
     }
 
-    let guestId = createdGuestId
-    if (!guestId) {
+    let guestIds = guests.map((g) => g._id)
+    if (needsInlineGuest) {
       try {
         const { guest: created } = await createGuest(buildGuestBody()).unwrap()
-        guestId = created._id
+        guestIds = [...guestIds, created._id]
       } catch (err) {
         setError(err.message)
         return
       }
     }
 
+    const [guestId, ...additionalGuestIds] = guestIds
+
     try {
       const { reservation } = await createReservation({
         propertyId,
         guestId,
+        additionalGuestIds,
         checkInDate,
         checkOutDate,
         rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
@@ -190,12 +211,44 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       }
     >
       <div className="flex flex-col gap-4">
+        {guests.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted">
+              Guests ({guests.length})
+            </p>
+            {guests.map((guest, index) => (
+              <div
+                key={guest._id}
+                className="flex items-center justify-between rounded-md border border-border bg-nav-surface px-3.5 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">{guest.name}</p>
+                  <p className="truncate text-xs text-muted">{guest.phone}</p>
+                </div>
+                <DeleteIconButton label="Remove guest" onClick={() => setPendingRemoveGuestIndex(index)} />
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-3">
           <Field label="Aadhaar Card Scan (Front)">
-            <AadhaarScanInput label="Upload Front Side" side="front" onFileChange={setIdScanFrontFile} onExtracted={mergeExtractedFields} />
+            <AadhaarScanInput
+              key={`front-${guestFormKey}`}
+              label="Upload Front Side"
+              side="front"
+              onFileChange={setIdScanFrontFile}
+              onExtracted={mergeExtractedFields}
+            />
           </Field>
           <Field label="Aadhaar Card Scan (Back)">
-            <AadhaarScanInput label="Upload Back Side" side="back" onFileChange={setIdScanBackFile} onExtracted={mergeExtractedFields} />
+            <AadhaarScanInput
+              key={`back-${guestFormKey}`}
+              label="Upload Back Side"
+              side="back"
+              onFileChange={setIdScanBackFile}
+              onExtracted={mergeExtractedFields}
+            />
           </Field>
         </div>
         <Field label="Guest Name" required>
@@ -229,16 +282,10 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         </Field>
 
         <div className="flex items-center gap-3">
-          <SecondaryButton
-            type="button"
-            onClick={handleAddGuest}
-            loading={creatingGuest}
-            disabled={Boolean(createdGuestId)}
-            className="!w-auto px-4"
-          >
-            {createdGuestId ? "Guest Added" : "+ Add Guest"}
+          <SecondaryButton type="button" onClick={handleAddGuest} loading={creatingGuest} className="!w-auto px-4">
+            + Add Guest
           </SecondaryButton>
-          {createdGuestId && <span className="text-xs text-success">Saved — will be used for this booking.</span>}
+          <span className="text-xs text-muted">Add as many guests as this booking needs.</span>
         </div>
         {addGuestError && <ErrorMessage message={addGuestError} />}
 
@@ -327,6 +374,19 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           onConfirm={() => {
             setRoomRows((rows) => rows.filter((_, i) => i !== pendingRemoveIndex))
             setPendingRemoveIndex(null)
+          }}
+        />
+      )}
+
+      {pendingRemoveGuestIndex != null && (
+        <ConfirmDialog
+          title="Remove guest?"
+          message={`Remove "${guests[pendingRemoveGuestIndex]?.name}" from this booking?`}
+          confirmLabel="Remove"
+          onCancel={() => setPendingRemoveGuestIndex(null)}
+          onConfirm={() => {
+            setGuests((list) => list.filter((_, i) => i !== pendingRemoveGuestIndex))
+            setPendingRemoveGuestIndex(null)
           }}
         />
       )}
