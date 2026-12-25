@@ -36,17 +36,28 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState(null)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
 
-  // Guest fields are entered directly here (no search/select step) — every
-  // booking creates a fresh Guest record as part of submitting. Aadhaar
-  // scans come as a front (photo/name/DOB) and back (address/QR) pair, so
-  // both are accepted and OCR'd independently; whichever side actually
-  // contains a given field fills it in.
+  // Guest fields are entered directly here (no search/select step). Either
+  // click "Add Guest" to save it explicitly ahead of time, or just fill the
+  // fields and submit — "Create Booking" creates the guest inline if none
+  // was saved yet. Aadhaar scans come as a front (photo/name/DOB) and back
+  // (address/QR) pair, so both are accepted and OCR'd independently;
+  // whichever side actually contains a given field fills it in.
   const [newGuest, setNewGuest] = useState(emptyNewGuest())
   const [idScanFrontFile, setIdScanFrontFile] = useState(null)
   const [idScanBackFile, setIdScanBackFile] = useState(null)
   const [createGuest, { isLoading: creatingGuest }] = useCreateGuestMutation()
 
-  const mergeExtractedFields = (fields) =>
+  // Set once "Add Guest" succeeds; cleared by any further edit to the guest
+  // fields so a stale guestId never gets submitted for an edited form.
+  const [createdGuestId, setCreatedGuestId] = useState(null)
+  const [addGuestError, setAddGuestError] = useState("")
+
+  const updateGuestField = (patch) => {
+    setNewGuest((g) => ({ ...g, ...patch }))
+    setCreatedGuestId(null)
+  }
+
+  const mergeExtractedFields = (fields) => {
     setNewGuest((g) => ({
       ...g,
       name: fields.name || g.name,
@@ -54,6 +65,41 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       aadhaarNumber: fields.aadhaarNumber || g.aadhaarNumber,
       address: fields.address || g.address,
     }))
+    setCreatedGuestId(null)
+  }
+
+  function validateGuestFields() {
+    if (!newGuest.name || newGuest.name.trim().length < 2) return "Enter the guest's name."
+    if (!/^\d{10}$/.test(newGuest.phone.trim())) return "Enter a valid 10-digit phone number."
+    if (!/^\d{4}\s?\d{4}\s?\d{4}$/.test(newGuest.aadhaarNumber.trim())) return "Enter a valid 12-digit Aadhaar number."
+    if (!newGuest.address || newGuest.address.trim().length < 5) return "Enter the guest's address."
+    return null
+  }
+
+  function buildGuestBody() {
+    if (!idScanFrontFile && !idScanBackFile) return newGuest
+    // A scan file means the request has to go as multipart form data (not
+    // JSON) — fetchBaseQuery detects a FormData body and lets the browser
+    // set the multipart content-type/boundary itself.
+    const body = new FormData()
+    Object.entries(newGuest).forEach(([key, value]) => body.append(key, value))
+    if (idScanFrontFile) body.append("idScanFront", idScanFrontFile)
+    if (idScanBackFile) body.append("idScanBack", idScanBackFile)
+    return body
+  }
+
+  const handleAddGuest = async () => {
+    setAddGuestError("")
+    const validationError = validateGuestFields()
+    if (validationError) return setAddGuestError(validationError)
+
+    try {
+      const { guest: created } = await createGuest(buildGuestBody()).unwrap()
+      setCreatedGuestId(created._id)
+    } catch (err) {
+      setAddGuestError(err.message)
+    }
+  }
 
   const roomOptions = rooms.map((room) => ({
     value: room._id,
@@ -80,18 +126,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
   const handleSubmit = async () => {
     setError("")
-    if (!newGuest.name || newGuest.name.trim().length < 2) {
-      return setError("Enter the guest's name.")
-    }
-    if (!/^\d{10}$/.test(newGuest.phone.trim())) {
-      return setError("Enter a valid 10-digit phone number.")
-    }
-    if (!/^\d{4}\s?\d{4}\s?\d{4}$/.test(newGuest.aadhaarNumber.trim())) {
-      return setError("Enter a valid 12-digit Aadhaar number.")
-    }
-    if (!newGuest.address || newGuest.address.trim().length < 5) {
-      return setError("Enter the guest's address.")
-    }
+    const guestValidationError = validateGuestFields()
+    if (guestValidationError) return setError(guestValidationError)
     if (!checkInDate || !checkOutDate) return setError("Select check-in and check-out dates.")
     if (nights < 1) return setError("Check-out date must be after check-in date.")
     if (roomRows.some((row) => !row.roomId)) return setError("Select a room for every row.")
@@ -99,23 +135,15 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       return setError("Enter a valid nightly rate for every room.")
     }
 
-    let guestId
-    try {
-      // A scan file means the request has to go as multipart form data
-      // (not JSON) — fetchBaseQuery detects a FormData body and lets the
-      // browser set the multipart content-type/boundary itself.
-      let body = newGuest
-      if (idScanFrontFile || idScanBackFile) {
-        body = new FormData()
-        Object.entries(newGuest).forEach(([key, value]) => body.append(key, value))
-        if (idScanFrontFile) body.append("idScanFront", idScanFrontFile)
-        if (idScanBackFile) body.append("idScanBack", idScanBackFile)
+    let guestId = createdGuestId
+    if (!guestId) {
+      try {
+        const { guest: created } = await createGuest(buildGuestBody()).unwrap()
+        guestId = created._id
+      } catch (err) {
+        setError(err.message)
+        return
       }
-      const { guest: created } = await createGuest(body).unwrap()
-      guestId = created._id
-    } catch (err) {
-      setError(err.message)
-      return
     }
 
     try {
@@ -174,21 +202,21 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           <TextInput
             placeholder="Guest name"
             value={newGuest.name}
-            onChange={(e) => setNewGuest((g) => ({ ...g, name: e.target.value }))}
+            onChange={(e) => updateGuestField({ name: e.target.value })}
           />
         </Field>
         <Field label="Phone Number" required>
           <TextInput
             placeholder="Phone number"
             value={newGuest.phone}
-            onChange={(e) => setNewGuest((g) => ({ ...g, phone: e.target.value }))}
+            onChange={(e) => updateGuestField({ phone: e.target.value })}
           />
         </Field>
         <Field label="Aadhaar Number" required>
           <TextInput
             placeholder="Aadhaar number"
             value={newGuest.aadhaarNumber}
-            onChange={(e) => setNewGuest((g) => ({ ...g, aadhaarNumber: e.target.value }))}
+            onChange={(e) => updateGuestField({ aadhaarNumber: e.target.value })}
           />
         </Field>
         <Field label="Address" required>
@@ -196,9 +224,23 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             rows={2}
             placeholder="Address"
             value={newGuest.address}
-            onChange={(e) => setNewGuest((g) => ({ ...g, address: e.target.value }))}
+            onChange={(e) => updateGuestField({ address: e.target.value })}
           />
         </Field>
+
+        <div className="flex items-center gap-3">
+          <SecondaryButton
+            type="button"
+            onClick={handleAddGuest}
+            loading={creatingGuest}
+            disabled={Boolean(createdGuestId)}
+            className="!w-auto px-4"
+          >
+            {createdGuestId ? "Guest Added" : "+ Add Guest"}
+          </SecondaryButton>
+          {createdGuestId && <span className="text-xs text-success">Saved — will be used for this booking.</span>}
+        </div>
+        {addGuestError && <ErrorMessage message={addGuestError} />}
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Check-in Date" required>
