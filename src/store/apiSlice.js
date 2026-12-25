@@ -159,8 +159,8 @@ export const apiSlice = createApi({
       query: (body) => ({ url: "/api/guests", method: "POST", body }),
       invalidatesTags: [{ type: "Guest", id: "LIST" }],
     }),
-    // Proxies an Aadhaar scan to the backend, which forwards it to the n8n
-    // (GPT-4o Vision) workflow — no toast on success, this is an inline
+    // Proxies an Aadhaar scan to the backend, which calls OpenAI (GPT-4o
+    // Vision) to extract it — no toast on success, this is an inline
     // autofill step, not a user-facing create/update action.
     scanAadhaarImage: builder.mutation({
       query: (body) => ({ url: "/api/guests/scan-aadhaar", method: "POST", body }),

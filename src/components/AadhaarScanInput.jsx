@@ -4,8 +4,8 @@ import Spinner from "./Spinner"
 import { useScanAadhaarImageMutation } from "../store/apiSlice"
 
 // Upload + autofetch for a guest's Aadhaar card scan. The image is sent to
-// the backend, which forwards it to an n8n workflow (GPT-4o Vision) that
-// extracts the printed fields — nothing runs client-side. Extraction is
+// the backend, which calls OpenAI (GPT-4o Vision) to extract the printed
+// fields — nothing runs client-side. Extraction is
 // still best-effort (image quality, angle, etc.), so every field stays
 // editable in the form afterward. The raw file is handed back separately via
 // `onFileChange` so the caller can upload it alongside the rest of the guest
