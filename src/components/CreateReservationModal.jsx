@@ -3,6 +3,7 @@ import Modal from "./Modal"
 import AadhaarScanInput from "./AadhaarScanInput"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
+import PhoneInput from "./PhoneInput"
 import { TextInput, TextArea, Field, Toggle, CurrencyInput } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
@@ -297,11 +298,10 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                     />
                   </Field>
                   <Field label="Phone Number" required error={rowErrors.phone}>
-                    <TextInput
-                      placeholder="Phone number"
+                    <PhoneInput
                       value={row.phone}
-                      className={rowErrors.phone ? ERROR_CLASS : ""}
-                      onChange={(e) => updateGuestRow(row.id, { phone: e.target.value })}
+                      error={Boolean(rowErrors.phone)}
+                      onChange={(value) => updateGuestRow(row.id, { phone: value })}
                     />
                   </Field>
                   <Field label="Aadhaar Number" required error={rowErrors.aadhaarNumber}>
