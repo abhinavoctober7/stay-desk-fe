@@ -86,35 +86,35 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
             {filteredRooms.map((room) => (
               <div
                 key={room._id}
-                className="flex items-center justify-between gap-2 rounded-md border border-border bg-nav-surface px-3 py-5"
+                className="flex flex-col justify-center gap-3 rounded-md border border-border bg-nav-surface px-3 py-6"
               >
-                <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-sm font-semibold text-foreground">{room.roomNumber}</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className="truncate rounded-md border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-medium text-foreground">
-                      {room.roomTypeId?.name ?? "Unknown type"}
-                    </span>
-                    {room.floor && (
-                      <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-xs font-medium text-tertiary">
-                        Floor {room.floor}
-                      </span>
-                    )}
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingRoom(room)}
+                      aria-label="View / edit room"
+                      className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+                    >
+                      <EyeIcon className="h-4 w-4" />
+                    </button>
+                    <DeleteIconButton
+                      label="Remove room"
+                      loading={deletingId === room._id}
+                      onClick={() => setPendingDelete(room)}
+                    />
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setEditingRoom(room)}
-                    aria-label="View / edit room"
-                    className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
-                  >
-                    <EyeIcon className="h-4 w-4" />
-                  </button>
-                  <DeleteIconButton
-                    label="Remove room"
-                    loading={deletingId === room._id}
-                    onClick={() => setPendingDelete(room)}
-                  />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate rounded-md border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                    {room.roomTypeId?.name ?? "Unknown type"}
+                  </span>
+                  {room.floor && (
+                    <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-xs font-medium text-tertiary">
+                      Floor {room.floor}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
