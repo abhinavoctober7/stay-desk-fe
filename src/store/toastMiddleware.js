@@ -20,7 +20,6 @@ const SUCCESS_MESSAGES = {
   updateRoom: "Room updated",
   deleteRoom: "Room removed",
   updateRoomStatus: "Room status updated",
-  createGuest: "Guest added",
   createReservation: "Booking created",
   cancelReservation: "Booking cancelled",
   checkInReservation: "Guest checked in",
