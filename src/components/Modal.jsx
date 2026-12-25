@@ -31,7 +31,6 @@ export default function Modal({ title, onClose, children, footer, subHeader, max
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        data-modal-dialog
         className={`flex max-h-[85vh] w-full ${maxWidth} flex-col rounded-lg border border-border-strong bg-background shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -49,7 +48,7 @@ export default function Modal({ title, onClose, children, footer, subHeader, max
 
         {subHeader && <div className="border-b border-border-strong px-5 py-3">{subHeader}</div>}
 
-        <div ref={bodyRef} data-modal-body className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+        <div ref={bodyRef} className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>
 
         {footer && <div className="border-t border-border-strong px-5 py-3.5">{footer}</div>}
       </div>

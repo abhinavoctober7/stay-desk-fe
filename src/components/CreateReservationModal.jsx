@@ -429,12 +429,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         <div className="flex min-h-[calc(85vh-216px)] flex-col gap-4">
         {currentStep === 1 && (
           <>
-            <GuestDetailFields
-              value={mainGuest}
-              errors={fieldErrors.mainGuest}
-              onChange={updateMainGuest}
-              onExtracted={mergeExtractedFieldsForMain}
-            />
             <Field label="Source of Booking" required error={fieldErrors.source}>
               <Dropdown
                 value={source}
@@ -445,9 +439,14 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 options={BOOKING_SOURCE_OPTIONS}
                 placeholder="Select source"
                 error={Boolean(fieldErrors.source)}
-                placement="modal-top"
               />
             </Field>
+            <GuestDetailFields
+              value={mainGuest}
+              errors={fieldErrors.mainGuest}
+              onChange={updateMainGuest}
+              onExtracted={mergeExtractedFieldsForMain}
+            />
           </>
         )}
 

@@ -38,20 +38,6 @@ export default function Dropdown({
   const updateCoords = () => {
     if (!rootRef.current) return
     const rect = rootRef.current.getBoundingClientRect()
-    // "modal-top" — pin the popover to the top of the enclosing Modal's
-    // scrollable body (just below its header/step-indicator) instead of
-    // anchoring to the trigger's own position. For a field near the bottom
-    // of a tall step (e.g. Create Booking's Source of Booking), opening
-    // relative to the trigger still lands mid-screen; this keeps the list
-    // somewhere predictable and always fully visible.
-    if (placement === "modal-top") {
-      const modalBody = rootRef.current.closest("[data-modal-dialog]")?.querySelector("[data-modal-body]")
-      if (modalBody) {
-        const bodyRect = modalBody.getBoundingClientRect()
-        setCoords({ left: rect.left, width: rect.width, top: bodyRect.top + 8 })
-        return
-      }
-    }
     setCoords({ left: rect.left, width: rect.width, top: rect.top, bottom: rect.bottom })
   }
 
@@ -138,11 +124,7 @@ export default function Dropdown({
               position: "fixed",
               left: coords.left,
               width: coords.width,
-              ...(placement === "modal-top"
-                ? { top: coords.top }
-                : placement === "top"
-                  ? { bottom: window.innerHeight - coords.top + 6 }
-                  : { top: coords.bottom + 6 }),
+              ...(placement === "top" ? { bottom: window.innerHeight - coords.top + 6 } : { top: coords.bottom + 6 }),
             }}
             className="z-[100] overflow-hidden rounded-md border border-border bg-nav-surface shadow-lg shadow-black/40"
           >
