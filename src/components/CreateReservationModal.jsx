@@ -1,20 +1,25 @@
 import { useState } from "react"
 import Modal from "./Modal"
 import GuestPicker from "./GuestPicker"
+import AadhaarScanInput from "./AadhaarScanInput"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
-import { TextInput, Field } from "./FormControls"
+import { TextInput, TextArea, Field } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
 import ErrorMessage from "./ErrorMessage"
 import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
-import { useCreateReservationMutation } from "../store/apiSlice"
+import { useCreateReservationMutation, useCreateGuestMutation } from "../store/apiSlice"
 import { addDays, nightsBetween } from "../lib/date"
 
 function emptyRow() {
   return { roomId: "", nightlyRate: "" }
+}
+
+function emptyNewGuest() {
+  return { name: "", phone: "", aadhaarNumber: "", address: "" }
 }
 
 // PRD.md §4.4 "Create new reservations" — guest, property/room selection,
@@ -30,6 +35,38 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [error, setError] = useState("")
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState(null)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
+
+  // New-guest section — always visible next to the search picker (not a
+  // nested/hidden mode) so the Aadhaar scan autofetch is front and center.
+  const [newGuest, setNewGuest] = useState(emptyNewGuest())
+  const [idScanFile, setIdScanFile] = useState(null)
+  const [newGuestError, setNewGuestError] = useState("")
+  const [createGuest, { isLoading: creatingGuest }] = useCreateGuestMutation()
+
+  const handleAddGuest = async () => {
+    setNewGuestError("")
+    if (!newGuest.name || newGuest.name.trim().length < 2) {
+      setNewGuestError("Enter a valid guest name.")
+      return
+    }
+    try {
+      // A scan file means the request has to go as multipart form data (not
+      // JSON) — fetchBaseQuery detects a FormData body and lets the browser
+      // set the multipart content-type/boundary itself.
+      let body = newGuest
+      if (idScanFile) {
+        body = new FormData()
+        Object.entries(newGuest).forEach(([key, value]) => body.append(key, value))
+        body.append("idScan", idScanFile)
+      }
+      const { guest: created } = await createGuest(body).unwrap()
+      setGuest(created)
+      setNewGuest(emptyNewGuest())
+      setIdScanFile(null)
+    } catch (err) {
+      setNewGuestError(err.message)
+    }
+  }
 
   const roomOptions = rooms.map((room) => ({
     value: room._id,
@@ -92,6 +129,53 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         <Field label="Guest" required>
           <GuestPicker value={guest} onSelect={setGuest} />
         </Field>
+
+        {!guest && (
+          <div className="rounded-md border border-dashed border-border p-3.5">
+            <p className="mb-2.5 text-xs font-medium uppercase tracking-wide text-muted">New Guest</p>
+            <div className="flex flex-col gap-2.5">
+              <TextInput
+                placeholder="Guest name"
+                value={newGuest.name}
+                onChange={(e) => setNewGuest((g) => ({ ...g, name: e.target.value }))}
+              />
+              <TextInput
+                placeholder="Phone (optional)"
+                value={newGuest.phone}
+                onChange={(e) => setNewGuest((g) => ({ ...g, phone: e.target.value }))}
+              />
+
+              <AadhaarScanInput
+                onFileChange={setIdScanFile}
+                onExtracted={(fields) =>
+                  setNewGuest((g) => ({
+                    ...g,
+                    name: fields.name || g.name,
+                    phone: fields.phone || g.phone,
+                    aadhaarNumber: fields.aadhaarNumber || g.aadhaarNumber,
+                    address: fields.address || g.address,
+                  }))
+                }
+              />
+              <TextInput
+                placeholder="Aadhaar number (optional)"
+                value={newGuest.aadhaarNumber}
+                onChange={(e) => setNewGuest((g) => ({ ...g, aadhaarNumber: e.target.value }))}
+              />
+              <TextArea
+                rows={2}
+                placeholder="Address (optional)"
+                value={newGuest.address}
+                onChange={(e) => setNewGuest((g) => ({ ...g, address: e.target.value }))}
+              />
+
+              {newGuestError && <ErrorMessage message={newGuestError} />}
+              <SecondaryButton type="button" onClick={handleAddGuest} loading={creatingGuest} className="!w-auto self-start px-4">
+                Add Guest
+              </SecondaryButton>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Check-in Date" required>
