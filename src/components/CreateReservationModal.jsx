@@ -202,7 +202,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   <TextInput
                     type="number"
                     min="0"
-                    placeholder="Nightly rate"
+                    placeholder="Rate"
                     value={row.nightlyRate}
                     onChange={(e) => updateRow(index, { nightlyRate: e.target.value })}
                   />
