@@ -3,9 +3,10 @@ import Modal from "./Modal"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
 import ErrorMessage from "./ErrorMessage"
-import { TextInput } from "./FormControls"
+import { TextInput, Field } from "./FormControls"
 import AmenitiesInput from "./AmenitiesInput"
 import { useUpdateRoomTypeMutation } from "../store/apiSlice"
+import { ROOM_TYPE_ERROR_CLASS as ERROR_CLASS, validateRoomTypeFields } from "../lib/roomTypeValidation"
 
 // Opened via the eye icon on a Room Types grid row — same fields as
 // AddRoomTypeModal, pre-filled from the existing `roomType` and saved with
@@ -18,23 +19,24 @@ export default function EditRoomTypeModal({ roomType, onClose }) {
     roomType.maxChildOccupancy != null ? String(roomType.maxChildOccupancy) : ""
   )
   const [amenities, setAmenities] = useState(roomType.amenities ?? [])
+  const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState("")
   const [updateRoomType, { isLoading: saving }] = useUpdateRoomTypeMutation()
 
   const handleSave = async (e) => {
     e.preventDefault()
     setError("")
-    if (!name || name.trim().length < 2) {
-      setError("Enter a valid room type name.")
-      return
-    }
+    const errors = validateRoomTypeFields({ name, basePrice, maxOccupancy, maxChildOccupancy })
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
     try {
       await updateRoomType({
         id: roomType._id,
         name: name.trim(),
-        basePrice: basePrice === "" ? null : Number(basePrice),
-        maxOccupancy: maxOccupancy === "" ? null : Number(maxOccupancy),
-        maxChildOccupancy: maxChildOccupancy === "" ? null : Number(maxChildOccupancy),
+        basePrice: Number(basePrice),
+        maxOccupancy: Number(maxOccupancy),
+        maxChildOccupancy: Number(maxChildOccupancy),
         amenities,
       }).unwrap()
       onClose()
@@ -60,36 +62,48 @@ export default function EditRoomTypeModal({ roomType, onClose }) {
       }
     >
       <form id="edit-room-type-form" onSubmit={handleSave} className="flex flex-col gap-4">
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-label">Name</label>
-          <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (e.g. Deluxe)" autoFocus />
-        </div>
+        <Field label="Name" required error={fieldErrors.name}>
+          <TextInput
+            value={name}
+            className={fieldErrors.name ? ERROR_CLASS : ""}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Name (e.g. Deluxe)"
+            autoFocus
+          />
+        </Field>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-label">Base Price</label>
-            <TextInput type="number" min="0" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} placeholder="Base price" />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-label">Max Occupancy</label>
+        <Field label="Base Price" required error={fieldErrors.basePrice}>
+          <TextInput
+            type="number"
+            min="0"
+            value={basePrice}
+            className={fieldErrors.basePrice ? ERROR_CLASS : ""}
+            onChange={(e) => setBasePrice(e.target.value)}
+            placeholder="Base price"
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Max Occupancy" required error={fieldErrors.maxOccupancy}>
             <TextInput
               type="number"
               min="1"
               value={maxOccupancy}
+              className={fieldErrors.maxOccupancy ? ERROR_CLASS : ""}
               onChange={(e) => setMaxOccupancy(e.target.value)}
               placeholder="Max occupancy"
             />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-label">Max Children</label>
+          </Field>
+          <Field label="Max Children" required error={fieldErrors.maxChildOccupancy}>
             <TextInput
               type="number"
               min="0"
               value={maxChildOccupancy}
+              className={fieldErrors.maxChildOccupancy ? ERROR_CLASS : ""}
               onChange={(e) => setMaxChildOccupancy(e.target.value)}
               placeholder="Max children"
             />
-          </div>
+          </Field>
         </div>
 
         <div>
