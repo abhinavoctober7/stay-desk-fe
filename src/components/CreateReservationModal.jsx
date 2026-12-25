@@ -3,6 +3,7 @@ import Modal from "./Modal"
 import WizardSteps from "./WizardSteps"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
+import RoomPickerPopover from "./RoomPickerPopover"
 import CounterInput from "./CounterInput"
 import { Field, Toggle, CurrencyInput, TextInput } from "./FormControls"
 import GuestDetailFields, {
@@ -164,11 +165,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     if (guest.idScanBackFile) body.append("idScanBack", guest.idScanBackFile)
     return body
   }
-
-  const roomOptions = rooms.map((room) => ({
-    value: room._id,
-    label: `${room.roomNumber} · ${room.roomTypeId?.name ?? "Unknown type"}`,
-  }))
 
   // Adults/Children can't exceed what the selected room(s)' room types
   // actually hold — summed across every selected room, since a booking can
@@ -463,10 +459,11 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   return (
                     <div key={row.id} className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">
-                        <Dropdown
+                        <RoomPickerPopover
                           value={row.roomId}
                           onChange={(v) => handleRoomSelect(row.id, v)}
-                          options={roomOptions}
+                          rooms={rooms}
+                          excludeRoomIds={roomRows.filter((r) => r.id !== row.id).map((r) => r.roomId).filter(Boolean)}
                           placeholder="Select room"
                           error={Boolean(rowErrors.roomId)}
                         />
@@ -498,7 +495,17 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
               <Field
                 label="Adults"
                 required
-                hint={`Includes the main guest.${maxAdults != null ? ` Max ${maxAdults} for the selected room(s).` : ""}`}
+                hint={
+                  <>
+                    Includes the main guest.
+                    {maxAdults != null && (
+                      <>
+                        <br />
+                        Max {maxAdults} for the selected room(s).
+                      </>
+                    )}
+                  </>
+                }
               >
                 <CounterInput
                   onDecrement={() => commitAdultsCount(adultsCount - 1)}
