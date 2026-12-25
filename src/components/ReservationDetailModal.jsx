@@ -193,7 +193,19 @@ export default function ReservationDetailModal({ reservation, onClose, onChanged
           {reservation.childrenCount > 0 && (
             <div>
               <p className="text-xs text-muted">Children</p>
-              <p className="font-medium text-foreground">{reservation.childrenCount}</p>
+              <p className="font-medium text-foreground">
+                {reservation.childrenCount}
+                {reservation.children?.length > 0 && (
+                  <span className="font-normal text-muted">
+                    {" "}
+                    ({reservation.children
+                      .map((c) => [c.name, c.age != null ? `${c.age}y` : null].filter(Boolean).join(", "))
+                      .filter(Boolean)
+                      .join("; ")}
+                    )
+                  </span>
+                )}
+              </p>
             </div>
           )}
         </div>

@@ -32,7 +32,7 @@ const TODAY_ISO = toISODate(new Date())
 const STEP_LABELS = ["Main Guest", "Rooms & Occupancy", "Other Guests", "Dates & Payment"]
 
 function emptyFieldErrors() {
-  return { mainGuest: {}, source: null, guests: {}, rooms: {}, checkInDate: null, checkOutDate: null }
+  return { mainGuest: {}, source: null, guests: {}, children: {}, rooms: {}, checkInDate: null, checkOutDate: null }
 }
 
 // PRD.md §4.4 "Create new reservations" — guest(s), property/room selection,
@@ -52,6 +52,45 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
   const [adultsCount, setAdultsCount] = useState(1)
   const [childrenCount, setChildrenCount] = useState(0)
+
+  // One optional name/age row per child (Step 3) — nothing shows until the
+  // user clicks "+ Add Child", capped at `childrenCount` (Step 2). If
+  // childrenCount drops below the rows already added, trim from the end —
+  // no data-loss confirm like adults get, a child's name/age is optional
+  // and low-stakes, unlike a guest's full KYC.
+  const nextChildRowId = useRef(1)
+  const [childDetails, setChildDetails] = useState([])
+  useEffect(() => {
+    setChildDetails((rows) => (rows.length > childrenCount ? rows.slice(0, childrenCount) : rows))
+  }, [childrenCount])
+  function handleAddChildRow() {
+    if (childDetails.length >= childrenCount) return
+    setChildDetails((rows) => [...rows, { id: nextChildRowId.current++, name: "", age: "" }])
+  }
+  function handleRemoveChildRow(id) {
+    setChildDetails((rows) => rows.filter((row) => row.id !== id))
+    setFieldErrors((prev) => {
+      if (!prev.children[id]) return prev
+      const { [id]: _removed, ...rest } = prev.children
+      return { ...prev, children: rest }
+    })
+  }
+  function updateChildRow(id, patch) {
+    setChildDetails((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
+    setFieldErrors((prev) => {
+      if (!prev.children[id]) return prev
+      const rowErrors = { ...prev.children[id] }
+      let changed = false
+      for (const name of Object.keys(patch)) {
+        if (rowErrors[name]) {
+          delete rowErrors[name]
+          changed = true
+        }
+      }
+      if (!changed) return prev
+      return { ...prev, children: { ...prev.children, [id]: rowErrors } }
+    })
+  }
 
   const nextRoomRowId = useRef(1)
   const makeEmptyRoomRow = () => ({ id: nextRoomRowId.current++, roomId: "", nightlyRate: "" })
@@ -194,17 +233,17 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // it's safe (no confirmation needed, or the user already confirmed).
   function applyAdultsCount(newCount) {
     setAdultsCount(newCount)
+    // Nothing shows until "+ Add Guest" is clicked — only trim here if the
+    // new (lower) cap is now below rows already added.
     setAdditionalGuestRows((rows) => {
       const targetExtra = Math.max(newCount - 1, 0)
-      if (targetExtra === rows.length) return rows
-      if (targetExtra > rows.length) {
-        return [
-          ...rows,
-          ...Array.from({ length: targetExtra - rows.length }, () => ({ id: nextGuestRowId.current++, ...makeEmptyGuest() })),
-        ]
-      }
-      return rows.slice(0, targetExtra)
+      return rows.length > targetExtra ? rows.slice(0, targetExtra) : rows
     })
+  }
+
+  function handleAddGuestRow() {
+    if (additionalGuestRows.length >= Math.max(adultsCount - 1, 0)) return
+    setAdditionalGuestRows((rows) => [...rows, { id: nextGuestRowId.current++, ...makeEmptyGuest() }])
   }
 
   function commitAdultsCount(rawValue) {
@@ -277,6 +316,21 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     return roomErrors
   }
 
+  // Both name and age are optional — age is only checked for a sane format
+  // (whole number, 0-17) when the user actually enters one.
+  function computeChildErrors() {
+    const childErrors = {}
+    for (const row of childDetails) {
+      const rowErrors = {}
+      if (row.age !== "" && row.age != null) {
+        const age = Number(row.age)
+        if (!Number.isInteger(age) || age < 0 || age > 17) rowErrors.age = "Enter a valid age (0-17)."
+      }
+      if (Object.keys(rowErrors).length > 0) childErrors[row.id] = rowErrors
+    }
+    return childErrors
+  }
+
   function computeDateErrors() {
     let checkInDateError = null
     let checkOutDateError = null
@@ -307,8 +361,9 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         const rowErrors = validateGuestFields(row, { required: false })
         if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
       }
-      setFieldErrors((prev) => ({ ...prev, guests: guestErrors }))
-      return Object.keys(guestErrors).length === 0
+      const childErrors = computeChildErrors()
+      setFieldErrors((prev) => ({ ...prev, guests: guestErrors, children: childErrors }))
+      return Object.keys(guestErrors).length === 0 && Object.keys(childErrors).length === 0
     }
     if (step === 4) {
       const { checkInDateError, checkOutDateError } = computeDateErrors()
@@ -335,6 +390,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       const rowErrors = validateGuestFields(row, { required: false })
       if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
     }
+    const childErrors = computeChildErrors()
     const { checkInDateError, checkOutDateError } = computeDateErrors()
 
     setFieldErrors({
@@ -342,13 +398,14 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       source: sourceError,
       rooms: roomErrors,
       guests: guestErrors,
+      children: childErrors,
       checkInDate: checkInDateError,
       checkOutDate: checkOutDateError,
     })
 
     if (Object.keys(mainGuestErrors).length > 0 || sourceError) return setCurrentStep(1)
     if (Object.keys(roomErrors).length > 0) return setCurrentStep(2)
-    if (Object.keys(guestErrors).length > 0) return setCurrentStep(3)
+    if (Object.keys(guestErrors).length > 0 || Object.keys(childErrors).length > 0) return setCurrentStep(3)
     if (checkInDateError || checkOutDateError) return setCurrentStep(4)
 
     // Additional guests are entirely optional — a row left blank (no name)
@@ -375,6 +432,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         additionalGuestIds,
         source,
         childrenCount,
+        children: childDetails.map((row) => ({ name: row.name, age: row.age === "" ? null : Number(row.age) })),
         checkInDate,
         checkOutDate,
         rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
@@ -535,12 +593,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         )}
 
         {currentStep === 3 && (
-          <Field label="Other Guests">
-            {additionalGuestRows.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border-strong px-3.5 py-4 text-center text-sm text-muted">
-                No other guests on this booking — set Adults to more than 1 in Step 2 to add some.
-              </p>
-            ) : (
+          <>
+            <Field label="Other Guests">
               <div className="flex flex-col gap-3">
                 {additionalGuestRows.map((row, index) => (
                   <GuestDetailFields
@@ -554,9 +608,68 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                     required={false}
                   />
                 ))}
+                <DashedAddButton
+                  onClick={handleAddGuestRow}
+                  disabled={additionalGuestRows.length >= Math.max(adultsCount - 1, 0)}
+                >
+                  + Add Guest
+                </DashedAddButton>
+                {additionalGuestRows.length >= Math.max(adultsCount - 1, 0) && (
+                  <p className="text-xs text-muted">
+                    {adultsCount - 1 <= 0
+                      ? "Increase Adults in Step 2 to add other guests."
+                      : `Reached the Adults limit set in Step 2 (${adultsCount - 1}).`}
+                  </p>
+                )}
               </div>
-            )}
-          </Field>
+            </Field>
+
+            <Field label="Children">
+              <div className="flex flex-col gap-3">
+                {childDetails.map((row, index) => {
+                  const rowErrors = fieldErrors.children[row.id] ?? {}
+                  return (
+                    <div key={row.id} className="grid grid-cols-[1fr_auto_auto] items-start gap-3 rounded-md border border-border p-3.5">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-label">Child {index + 1} Name</label>
+                        <TextInput
+                          placeholder="Child's name"
+                          value={row.name}
+                          onChange={(e) => updateChildRow(row.id, { name: e.target.value })}
+                        />
+                      </div>
+                      <div className="w-24 shrink-0">
+                        <label className="mb-1.5 block text-sm font-medium text-label">Age</label>
+                        <TextInput
+                          type="number"
+                          min="0"
+                          max="17"
+                          placeholder="Age"
+                          value={row.age}
+                          className={rowErrors.age ? ERROR_CLASS : ""}
+                          onChange={(e) => updateChildRow(row.id, { age: e.target.value })}
+                        />
+                        {rowErrors.age && <p className="mt-1.5 text-xs text-danger">{rowErrors.age}</p>}
+                      </div>
+                      <div className="pt-6">
+                        <DeleteIconButton label="Remove child" onClick={() => handleRemoveChildRow(row.id)} />
+                      </div>
+                    </div>
+                  )
+                })}
+                <DashedAddButton onClick={handleAddChildRow} disabled={childDetails.length >= childrenCount}>
+                  + Add Child
+                </DashedAddButton>
+                {childDetails.length >= childrenCount && (
+                  <p className="text-xs text-muted">
+                    {childrenCount <= 0
+                      ? "Increase Children in Step 2 to add children."
+                      : `Reached the Children limit set in Step 2 (${childrenCount}).`}
+                  </p>
+                )}
+              </div>
+            </Field>
+          </>
         )}
 
         {currentStep === 4 && (
@@ -652,7 +765,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           onCancel={() => setPendingRemoveGuestId(null)}
           onConfirm={() => {
             setAdditionalGuestRows((rows) => rows.filter((row) => row.id !== pendingRemoveGuestId))
-            setAdultsCount((n) => Math.max(n - 1, 1))
             setFieldErrors((prev) => {
               if (!prev.guests[pendingRemoveGuestId]) return prev
               const { [pendingRemoveGuestId]: _removed, ...rest } = prev.guests
