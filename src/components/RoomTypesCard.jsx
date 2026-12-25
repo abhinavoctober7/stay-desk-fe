@@ -53,6 +53,9 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
                     <span className="text-xs text-tertiary">
                       {roomType.basePrice != null ? `₹${roomType.basePrice}` : "No price set"}
                       {roomType.maxOccupancy != null ? ` · Up to ${roomType.maxOccupancy} guests` : ""}
+                      {roomType.maxChildOccupancy != null
+                        ? ` + ${roomType.maxChildOccupancy} ${roomType.maxChildOccupancy === 1 ? "child" : "children"}`
+                        : ""}
                     </span>
                     {roomType.amenities?.map((amenity) => (
                       <span

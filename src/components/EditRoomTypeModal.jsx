@@ -14,6 +14,9 @@ export default function EditRoomTypeModal({ roomType, onClose }) {
   const [name, setName] = useState(roomType.name ?? "")
   const [basePrice, setBasePrice] = useState(roomType.basePrice != null ? String(roomType.basePrice) : "")
   const [maxOccupancy, setMaxOccupancy] = useState(roomType.maxOccupancy != null ? String(roomType.maxOccupancy) : "")
+  const [maxChildOccupancy, setMaxChildOccupancy] = useState(
+    roomType.maxChildOccupancy != null ? String(roomType.maxChildOccupancy) : ""
+  )
   const [amenities, setAmenities] = useState(roomType.amenities ?? [])
   const [error, setError] = useState("")
   const [updateRoomType, { isLoading: saving }] = useUpdateRoomTypeMutation()
@@ -31,6 +34,7 @@ export default function EditRoomTypeModal({ roomType, onClose }) {
         name: name.trim(),
         basePrice: basePrice === "" ? null : Number(basePrice),
         maxOccupancy: maxOccupancy === "" ? null : Number(maxOccupancy),
+        maxChildOccupancy: maxChildOccupancy === "" ? null : Number(maxChildOccupancy),
         amenities,
       }).unwrap()
       onClose()
@@ -61,7 +65,7 @@ export default function EditRoomTypeModal({ roomType, onClose }) {
           <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (e.g. Deluxe)" autoFocus />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-label">Base Price</label>
             <TextInput type="number" min="0" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} placeholder="Base price" />
@@ -74,6 +78,16 @@ export default function EditRoomTypeModal({ roomType, onClose }) {
               value={maxOccupancy}
               onChange={(e) => setMaxOccupancy(e.target.value)}
               placeholder="Max occupancy"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-label">Max Occupancy (Children)</label>
+            <TextInput
+              type="number"
+              min="0"
+              value={maxChildOccupancy}
+              onChange={(e) => setMaxChildOccupancy(e.target.value)}
+              placeholder="Max child occupancy"
             />
           </div>
         </div>
