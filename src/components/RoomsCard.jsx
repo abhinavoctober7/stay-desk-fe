@@ -86,7 +86,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
             {filteredRooms.map((room) => (
               <div
                 key={room._id}
-                className="flex flex-col justify-center gap-3 rounded-md border border-border bg-nav-surface px-3 py-6"
+                className="flex flex-col justify-center gap-3 rounded-md border border-border bg-nav-surface px-3 py-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-sm font-semibold text-foreground">{room.roomNumber}</p>
