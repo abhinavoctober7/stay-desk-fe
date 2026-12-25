@@ -3,7 +3,7 @@ import Modal from "./Modal"
 import AadhaarScanInput from "./AadhaarScanInput"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
-import { TextInput, TextArea, Field } from "./FormControls"
+import { TextInput, TextArea, Field, Toggle } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
 import ErrorMessage from "./ErrorMessage"
@@ -12,7 +12,7 @@ import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
 import { useCreateReservationMutation, useCreateGuestMutation } from "../store/apiSlice"
 import { addDays, nightsBetween } from "../lib/date"
-import { computeGstAmount } from "../lib/gst"
+import { computePricingPreview } from "../lib/gst"
 
 function emptyRow() {
   return { roomId: "", nightlyRate: "" }
@@ -31,6 +31,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [checkOutDate, setCheckOutDate] = useState("")
   const [roomRows, setRoomRows] = useState([emptyRow()])
   const [advancePaid, setAdvancePaid] = useState("")
+  const [taxInclusive, setTaxInclusive] = useState(false)
   const [error, setError] = useState("")
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState(null)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
@@ -70,9 +71,11 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
   const nights = nightsBetween(checkInDate, checkOutDate)
   const effectiveNights = Math.max(nights, 0)
-  const subtotal = roomRows.reduce((sum, row) => sum + (Number(row.nightlyRate) || 0) * effectiveNights, 0)
-  const taxAmount = computeGstAmount(roomRows.map((row) => Number(row.nightlyRate) || 0), effectiveNights)
-  const totalAmount = subtotal + taxAmount
+  const { subtotal, taxAmount, totalAmount } = computePricingPreview(
+    roomRows.map((row) => Number(row.nightlyRate) || 0),
+    effectiveNights,
+    taxInclusive
+  )
 
   const handleSubmit = async () => {
     setError("")
@@ -122,6 +125,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         checkOutDate,
         rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
         advancePaid: advancePaid === "" ? 0 : Number(advancePaid),
+        taxInclusive,
       }).unwrap()
       onCreated(reservation)
     } catch (err) {
@@ -225,6 +229,12 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             <TextInput type="number" min="0" placeholder="0" value={advancePaid} onChange={(e) => setAdvancePaid(e.target.value)} />
           </div>
         </Field>
+
+        <Toggle
+          label="Tax Inclusive"
+          checked={taxInclusive}
+          onChange={(e) => setTaxInclusive(e.target.checked)}
+        />
 
         {nights > 0 && (
           <div className="flex flex-col gap-1 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">

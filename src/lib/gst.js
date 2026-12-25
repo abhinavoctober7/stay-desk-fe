@@ -13,7 +13,26 @@ export function gstRateForNightlyRate(nightlyRate) {
   return nightlyRate <= GST_THRESHOLD_PER_NIGHT ? GST_RATE_CONCESSIONAL : GST_RATE_STANDARD
 }
 
-export function computeGstAmount(nightlyRates, nights) {
-  const rawTax = nightlyRates.reduce((sum, rate) => sum + rate * nights * gstRateForNightlyRate(rate), 0)
-  return Math.round(rawTax * 100) / 100
+// `taxInclusive`: when true, each nightly rate is treated as already
+// including GST — base rent and tax are back-calculated out of it rather
+// than added on top. The slab test still uses the entered rate itself.
+export function computePricingPreview(nightlyRates, nights, taxInclusive = false) {
+  let subtotal = 0
+  let rawTax = 0
+
+  for (const rate of nightlyRates) {
+    const gstRate = gstRateForNightlyRate(rate)
+    if (taxInclusive) {
+      const baseRate = rate / (1 + gstRate)
+      subtotal += baseRate * nights
+      rawTax += (rate - baseRate) * nights
+    } else {
+      subtotal += rate * nights
+      rawTax += rate * gstRate * nights
+    }
+  }
+
+  subtotal = Math.round(subtotal * 100) / 100
+  const taxAmount = Math.round(rawTax * 100) / 100
+  return { subtotal, taxAmount, totalAmount: subtotal + taxAmount }
 }
