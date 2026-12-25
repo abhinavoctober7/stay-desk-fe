@@ -81,13 +81,13 @@ export default function EditRoomTypeModal({ roomType, onClose }) {
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-label">Max Occupancy (Children)</label>
+            <label className="mb-1.5 block text-sm font-medium text-label">Max Children</label>
             <TextInput
               type="number"
               min="0"
               value={maxChildOccupancy}
               onChange={(e) => setMaxChildOccupancy(e.target.value)}
-              placeholder="Max child occupancy"
+              placeholder="Max children"
             />
           </div>
         </div>
