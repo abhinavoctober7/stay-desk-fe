@@ -445,6 +445,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 options={BOOKING_SOURCE_OPTIONS}
                 placeholder="Select source"
                 error={Boolean(fieldErrors.source)}
+                placement="top"
               />
             </Field>
           </>
