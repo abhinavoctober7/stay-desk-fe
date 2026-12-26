@@ -791,10 +791,34 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-label">Advance Paid</p>
-                <p className="mt-1.5 text-xs text-muted">Optional — amount collected upfront.</p>
+                <p className="mt-1.5 text-xs text-muted">
+                  Optional — amount collected upfront.
+                  {totalAmount > 0 && (
+                    <>
+                      <br />
+                      Can't exceed the total (₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}).
+                    </>
+                  )}
+                </p>
               </div>
               <div className="w-40 shrink-0">
-                <CurrencyInput min="0" placeholder="0" value={advancePaid} onChange={(e) => setAdvancePaid(e.target.value)} />
+                <CurrencyInput
+                  min="0"
+                  max={totalAmount || undefined}
+                  placeholder="0"
+                  value={advancePaid}
+                  onChange={(e) => {
+                    const raw = e.target.value
+                    if (raw === "") {
+                      setAdvancePaid("")
+                      return
+                    }
+                    const num = Number(raw)
+                    if (!Number.isFinite(num)) return
+                    const capped = totalAmount > 0 ? Math.min(Math.max(num, 0), totalAmount) : Math.max(num, 0)
+                    setAdvancePaid(String(capped))
+                  }}
+                />
               </div>
             </div>
           </>
