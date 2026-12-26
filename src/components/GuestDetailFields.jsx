@@ -101,7 +101,7 @@ export default function GuestDetailFields({
       {isReturningGuest && (
         <div className="flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
           <CheckIcon className="h-4 w-4 shrink-0" />
-          <span>Returning guest — matched an existing record. Phone/address filled from their profile.</span>
+          <span>Returning guest — matched an existing record.</span>
         </div>
       )}
 
