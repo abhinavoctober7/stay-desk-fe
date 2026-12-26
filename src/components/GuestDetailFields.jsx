@@ -62,15 +62,16 @@ export function validateGuestFields(guest, { required = true } = {}) {
   return errors
 }
 
-// Merges whichever fields the Aadhaar OCR scan actually extracted into a
-// guest object — never overwrites with a null/missing field.
+// Fills in whichever fields are still blank from the Aadhaar OCR scan —
+// anything the guest already typed in before scanning wins and is left
+// untouched, rather than the scan overwriting it.
 export function mergeExtractedGuestFields(guest, fields) {
   return {
     ...guest,
-    name: fields.name || guest.name,
-    phone: fields.phone || guest.phone,
-    aadhaarNumber: fields.aadhaarNumber || guest.aadhaarNumber,
-    address: fields.address ? capWords(fields.address, ADDRESS_MAX_WORDS) : guest.address,
+    name: guest.name || fields.name || "",
+    phone: guest.phone || fields.phone || "",
+    aadhaarNumber: guest.aadhaarNumber || fields.aadhaarNumber || "",
+    address: guest.address || (fields.address ? capWords(fields.address, ADDRESS_MAX_WORDS) : guest.address) || "",
   }
 }
 
