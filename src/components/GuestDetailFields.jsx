@@ -3,6 +3,7 @@ import PhoneInput from "./PhoneInput"
 import AadhaarNumberInput from "./AadhaarNumberInput"
 import { TextInput, TextArea, Field } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
+import { CheckIcon } from "./icons"
 
 // Matches Form.jsx's ERROR_CLASS — red border + ring, kept local here since
 // Create Booking is hand-built JSX rather than the config-driven Form system.
@@ -78,13 +79,29 @@ export function mergeExtractedGuestFields(guest, fields) {
 // One guest's full detail set (Aadhaar scans, name, phone, Aadhaar number,
 // address) — shared by the Create Booking wizard's main-guest step and its
 // additional-guests step, since both collect identical fields.
-export default function GuestDetailFields({ value, errors = {}, onChange, onExtracted, title, onRemove, required = true }) {
+export default function GuestDetailFields({
+  value,
+  errors = {},
+  onChange,
+  onExtracted,
+  title,
+  onRemove,
+  required = true,
+  isReturningGuest = false,
+}) {
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-3.5">
       {(title || onRemove) && (
         <div className="flex items-center justify-between">
           {title && <p className="text-xs font-medium uppercase tracking-wide text-muted">{title}</p>}
           {onRemove && <DeleteIconButton label="Remove guest" onClick={onRemove} />}
+        </div>
+      )}
+
+      {isReturningGuest && (
+        <div className="flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
+          <CheckIcon className="h-4 w-4 shrink-0" />
+          <span>Returning guest — matched an existing record. Phone/address filled from their profile.</span>
         </div>
       )}
 

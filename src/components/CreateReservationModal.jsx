@@ -53,6 +53,10 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [currentStep, setCurrentStep] = useState(1)
 
   const [mainGuest, setMainGuest] = useState(() => makeEmptyGuest())
+  // True once an Aadhaar scan's number matched an existing guest record —
+  // shown as a banner so staff know phone/address came from that record,
+  // not off the card itself. Reset at the start of each new scan attempt.
+  const [mainGuestIsReturning, setMainGuestIsReturning] = useState(false)
   const [source, setSource] = useState("")
 
   const [adultsCount, setAdultsCount] = useState(1)
@@ -108,6 +112,9 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // errors — after the array shifts.
   const nextGuestRowId = useRef(1)
   const [additionalGuestRows, setAdditionalGuestRows] = useState([])
+  // Row ids whose Aadhaar scan matched an existing guest record — same
+  // "returning guest" banner as mainGuestIsReturning, per row.
+  const [returningGuestRowIds, setReturningGuestRowIds] = useState(() => new Set())
   const [pendingRemoveGuestId, setPendingRemoveGuestId] = useState(null)
   // Holds the requested adults count while the user confirms losing data
   // already entered for guest(s) that count would remove.
@@ -201,7 +208,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // record has one on file. Only fills fields still blank, same as the OCR
   // merge itself; silently does nothing if no match or the lookup fails,
   // since this is a best-effort convenience, not something to block on.
-  async function autofillFromExistingGuest(aadhaarNumber, applyUpdater, clearErrorsFn) {
+  async function autofillFromExistingGuest(aadhaarNumber, applyUpdater, clearErrorsFn, markReturning) {
     if (!/^\d{12}$/.test(aadhaarNumber)) return
     try {
       const { data } = await triggerFindGuestByAadhaar(aadhaarNumber)
@@ -214,6 +221,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         address: g.address || existing.address || g.address,
       }))
       clearErrorsFn(["name", "phone", "address"])
+      markReturning()
     } catch {
       // best-effort — silently skip
     }
@@ -226,7 +234,10 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       return merged
     })
     clearMainGuestErrors(["name", "phone", "aadhaarNumber", "address"])
-    if (merged) autofillFromExistingGuest(merged.aadhaarNumber, setMainGuest, clearMainGuestErrors)
+    setMainGuestIsReturning(false)
+    if (merged) {
+      autofillFromExistingGuest(merged.aadhaarNumber, setMainGuest, clearMainGuestErrors, () => setMainGuestIsReturning(true))
+    }
   }
 
   const mergeExtractedFieldsForAdditionalRow = (id, fields) => {
@@ -239,11 +250,18 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       })
     )
     clearAdditionalGuestErrors(id, ["name", "phone", "aadhaarNumber", "address"])
+    setReturningGuestRowIds((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
     if (merged) {
       autofillFromExistingGuest(
         merged.aadhaarNumber,
         (updater) => setAdditionalGuestRows((rows) => rows.map((row) => (row.id === id ? updater(row) : row))),
-        (fields) => clearAdditionalGuestErrors(id, fields)
+        (fields) => clearAdditionalGuestErrors(id, fields),
+        () => setReturningGuestRowIds((prev) => new Set(prev).add(id))
       )
     }
   }
@@ -589,6 +607,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
               errors={fieldErrors.mainGuest}
               onChange={updateMainGuest}
               onExtracted={mergeExtractedFieldsForMain}
+              isReturningGuest={mainGuestIsReturning}
             />
           </>
         )}
@@ -719,6 +738,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                     onExtracted={(fields) => mergeExtractedFieldsForAdditionalRow(row.id, fields)}
                     onRemove={() => setPendingRemoveGuestId(row.id)}
                     required={false}
+                    isReturningGuest={returningGuestRowIds.has(row.id)}
                   />
                 ))}
                 <DashedAddButton
