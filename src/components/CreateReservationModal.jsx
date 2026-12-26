@@ -19,7 +19,7 @@ import ErrorMessage from "./ErrorMessage"
 import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
-import { useCreateReservationMutation, useCreateGuestMutation } from "../store/apiSlice"
+import { useCreateReservationMutation, useCreateGuestMutation, useListRoomsForDatesQuery } from "../store/apiSlice"
 import { addDays, nightsBetween, toISODate } from "../lib/date"
 import { computePricingPreview, gstRateForNightlyRate } from "../lib/gst"
 import { BOOKING_SOURCE_OPTIONS } from "../lib/reservationOptions"
@@ -29,7 +29,7 @@ import { BOOKING_SOURCE_OPTIONS } from "../lib/reservationOptions"
 // across midnight.
 const TODAY_ISO = toISODate(new Date())
 
-const STEP_LABELS = ["Main Guest", "Rooms & Occupancy", "Other Guests", "Dates & Payment"]
+const STEP_LABELS = ["Main Guest", "Dates, Rooms & Occupancy", "Other Guests", "Payment"]
 
 function emptyFieldErrors() {
   return { mainGuest: {}, source: null, guests: {}, children: {}, rooms: {}, checkInDate: null, checkOutDate: null }
@@ -117,6 +117,16 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [fieldErrors, setFieldErrors] = useState(emptyFieldErrors)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
   const [createGuest] = useCreateGuestMutation()
+
+  // Once both dates are picked (Step 2), re-fetch rooms with
+  // `availableForDates` computed server-side for that exact range —
+  // housekeepingStatus alone doesn't know about a future booking that
+  // overlaps these dates. Falls back to the plain `rooms` prop until then.
+  const { data: roomsForDatesData } = useListRoomsForDatesQuery(
+    { propertyId, checkInDate, checkOutDate },
+    { skip: !checkInDate || !checkOutDate }
+  )
+  const roomsForDates = checkInDate && checkOutDate ? (roomsForDatesData?.rooms ?? rooms) : rooms
 
   const updateMainGuest = (patch) => {
     setMainGuest((g) => ({ ...g, ...patch }))
@@ -382,8 +392,9 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     }
     if (step === 2) {
       const roomErrors = computeRoomErrors()
-      setFieldErrors((prev) => ({ ...prev, rooms: roomErrors }))
-      return Object.keys(roomErrors).length === 0
+      const { checkInDateError, checkOutDateError } = computeDateErrors()
+      setFieldErrors((prev) => ({ ...prev, rooms: roomErrors, checkInDate: checkInDateError, checkOutDate: checkOutDateError }))
+      return Object.keys(roomErrors).length === 0 && !checkInDateError && !checkOutDateError
     }
     if (step === 3) {
       const guestErrors = {}
@@ -394,11 +405,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       const childErrors = computeChildErrors()
       setFieldErrors((prev) => ({ ...prev, guests: guestErrors, children: childErrors }))
       return Object.keys(guestErrors).length === 0 && Object.keys(childErrors).length === 0
-    }
-    if (step === 4) {
-      const { checkInDateError, checkOutDateError } = computeDateErrors()
-      setFieldErrors((prev) => ({ ...prev, checkInDate: checkInDateError, checkOutDate: checkOutDateError }))
-      return !checkInDateError && !checkOutDateError
     }
     return true
   }
@@ -434,9 +440,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     })
 
     if (Object.keys(mainGuestErrors).length > 0 || sourceError) return setCurrentStep(1)
-    if (Object.keys(roomErrors).length > 0) return setCurrentStep(2)
+    if (Object.keys(roomErrors).length > 0 || checkInDateError || checkOutDateError) return setCurrentStep(2)
     if (Object.keys(guestErrors).length > 0 || Object.keys(childErrors).length > 0) return setCurrentStep(3)
-    if (checkInDateError || checkOutDateError) return setCurrentStep(4)
 
     // Additional guests are entirely optional — a row left blank (no name)
     // just isn't saved at all, rather than becoming a nameless Guest record.
@@ -544,43 +549,75 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
         {currentStep === 2 && (
           <>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Check-in Date" required error={fieldErrors.checkInDate}>
+                <DatePicker
+                  value={checkInDate}
+                  error={Boolean(fieldErrors.checkInDate)}
+                  minDateIso={TODAY_ISO}
+                  onChange={(iso) => {
+                    setCheckInDate(iso)
+                    if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
+                    setFieldErrors((prev) => (prev.checkInDate ? { ...prev, checkInDate: null } : prev))
+                  }}
+                />
+              </Field>
+              <Field label="Check-out Date" required error={fieldErrors.checkOutDate}>
+                <DatePicker
+                  value={checkOutDate}
+                  error={Boolean(fieldErrors.checkOutDate)}
+                  minDateIso={checkInDate ? addDays(checkInDate, 1) : TODAY_ISO}
+                  onChange={(iso) => {
+                    setCheckOutDate(iso)
+                    setFieldErrors((prev) => (prev.checkOutDate ? { ...prev, checkOutDate: null } : prev))
+                  }}
+                />
+              </Field>
+            </div>
+
             <Field label="Rooms" required>
-              <div className="flex flex-col gap-2.5">
-                {roomRows.map((row) => {
-                  const rowErrors = fieldErrors.rooms[row.id] ?? {}
-                  return (
-                    <div key={row.id} className="flex items-start gap-3">
-                      <div className="min-w-0 flex-1">
-                        <RoomPickerPopover
-                          value={row.roomId}
-                          onChange={(v) => handleRoomSelect(row.id, v)}
-                          rooms={rooms}
-                          excludeRoomIds={roomRows.filter((r) => r.id !== row.id).map((r) => r.roomId).filter(Boolean)}
-                          placeholder="Select room"
-                          error={Boolean(rowErrors.roomId)}
-                        />
-                        {rowErrors.roomId && <p className="mt-1.5 text-xs text-danger">{rowErrors.roomId}</p>}
+              {!checkInDate || !checkOutDate ? (
+                <p className="rounded-md border border-dashed border-border-strong px-3.5 py-4 text-center text-sm text-muted">
+                  Select check-in and check-out dates first to see available rooms.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {roomRows.map((row) => {
+                    const rowErrors = fieldErrors.rooms[row.id] ?? {}
+                    return (
+                      <div key={row.id} className="flex items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <RoomPickerPopover
+                            value={row.roomId}
+                            onChange={(v) => handleRoomSelect(row.id, v)}
+                            rooms={roomsForDates}
+                            excludeRoomIds={roomRows.filter((r) => r.id !== row.id).map((r) => r.roomId).filter(Boolean)}
+                            placeholder="Select room"
+                            error={Boolean(rowErrors.roomId)}
+                          />
+                          {rowErrors.roomId && <p className="mt-1.5 text-xs text-danger">{rowErrors.roomId}</p>}
+                        </div>
+                        <div className="w-32 shrink-0">
+                          <CurrencyInput
+                            min="0"
+                            placeholder="Rate"
+                            value={row.nightlyRate}
+                            className={rowErrors.nightlyRate ? ERROR_CLASS : ""}
+                            onChange={(e) => updateRoomRow(row.id, { nightlyRate: e.target.value })}
+                          />
+                          {rowErrors.nightlyRate && <p className="mt-1.5 text-xs text-danger">{rowErrors.nightlyRate}</p>}
+                        </div>
+                        {roomRows.length > 1 && (
+                          <DeleteIconButton label="Remove room" onClick={() => setPendingRemoveRoomId(row.id)} />
+                        )}
                       </div>
-                      <div className="w-32 shrink-0">
-                        <CurrencyInput
-                          min="0"
-                          placeholder="Rate"
-                          value={row.nightlyRate}
-                          className={rowErrors.nightlyRate ? ERROR_CLASS : ""}
-                          onChange={(e) => updateRoomRow(row.id, { nightlyRate: e.target.value })}
-                        />
-                        {rowErrors.nightlyRate && <p className="mt-1.5 text-xs text-danger">{rowErrors.nightlyRate}</p>}
-                      </div>
-                      {roomRows.length > 1 && (
-                        <DeleteIconButton label="Remove room" onClick={() => setPendingRemoveRoomId(row.id)} />
-                      )}
-                    </div>
-                  )
-                })}
-                <DashedAddButton onClick={() => setRoomRows((rows) => [...rows, makeEmptyRoomRow()])}>
-                  + Add Room
-                </DashedAddButton>
-              </div>
+                    )
+                  })}
+                  <DashedAddButton onClick={() => setRoomRows((rows) => [...rows, makeEmptyRoomRow()])}>
+                    + Add Room
+                  </DashedAddButton>
+                </div>
+              )}
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
@@ -704,32 +741,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
         {currentStep === 4 && (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Check-in Date" required error={fieldErrors.checkInDate}>
-                <DatePicker
-                  value={checkInDate}
-                  error={Boolean(fieldErrors.checkInDate)}
-                  minDateIso={TODAY_ISO}
-                  onChange={(iso) => {
-                    setCheckInDate(iso)
-                    if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
-                    setFieldErrors((prev) => (prev.checkInDate ? { ...prev, checkInDate: null } : prev))
-                  }}
-                />
-              </Field>
-              <Field label="Check-out Date" required error={fieldErrors.checkOutDate}>
-                <DatePicker
-                  value={checkOutDate}
-                  error={Boolean(fieldErrors.checkOutDate)}
-                  minDateIso={checkInDate ? addDays(checkInDate, 1) : TODAY_ISO}
-                  onChange={(iso) => {
-                    setCheckOutDate(iso)
-                    setFieldErrors((prev) => (prev.checkOutDate ? { ...prev, checkOutDate: null } : prev))
-                  }}
-                />
-              </Field>
-            </div>
-
             <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
 
             {nights > 0 && (

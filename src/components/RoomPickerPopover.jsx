@@ -16,10 +16,11 @@ const ROOM_CARD_TONES = {
 
 // Create Booking's room picker — a grid of small square room tiles (number,
 // room type, housekeeping status) instead of a plain text dropdown, so
-// staff can see at a glance which rooms are actually bookable. Only rooms
-// with housekeepingStatus "available" are selectable; a true date-range
-// conflict (the dates aren't picked until a later step) is still the
-// server's job at submit time, same as before.
+// staff can see at a glance which rooms are actually bookable. A room needs
+// housekeepingStatus "available" AND (when the caller passed date-aware
+// rooms, i.e. `availableForDates` is present) no conflicting reservation
+// for the selected dates. The server still re-checks the date conflict
+// authoritatively at submit time regardless.
 export default function RoomPickerPopover({
   value,
   onChange,
@@ -123,7 +124,13 @@ export default function RoomPickerPopover({
                 {visibleRooms.map((room) => {
                   const isSelected = room._id === value
                   const takenElsewhere = excludeRoomIds.includes(room._id) && !isSelected
-                  const bookable = room.housekeepingStatus === "available" && !takenElsewhere
+                  const bookedForDates = room.availableForDates === false
+                  const bookable = room.housekeepingStatus === "available" && !takenElsewhere && !bookedForDates
+                  const title = takenElsewhere
+                    ? "Already used by another room in this booking"
+                    : bookedForDates
+                      ? "Already booked for the selected dates"
+                      : undefined
                   return (
                     <button
                       key={room._id}
@@ -133,7 +140,7 @@ export default function RoomPickerPopover({
                         onChange(room._id)
                         setOpen(false)
                       }}
-                      title={takenElsewhere ? "Already used by another room in this booking" : undefined}
+                      title={title}
                       className={`flex flex-col items-center gap-1 rounded-md border p-2 text-center transition ${
                         ROOM_CARD_TONES[room.housekeepingStatus] ?? "border-border bg-surface-2"
                       } ${isSelected ? "ring-2 ring-accent" : ""} ${
@@ -142,7 +149,13 @@ export default function RoomPickerPopover({
                     >
                       <span className="truncate text-sm font-semibold text-foreground">{room.roomNumber}</span>
                       <span className="w-full truncate text-[10px] text-tertiary">{room.roomTypeId?.name ?? "Unknown"}</span>
-                      <StatusBadge status={room.housekeepingStatus} />
+                      {bookedForDates ? (
+                        <span className="inline-flex rounded-md bg-danger/15 px-2 py-0.5 text-[11px] font-medium text-danger">
+                          Booked
+                        </span>
+                      ) : (
+                        <StatusBadge status={room.housekeepingStatus} />
+                      )}
                     </button>
                   )
                 })}

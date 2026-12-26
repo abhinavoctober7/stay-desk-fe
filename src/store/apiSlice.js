@@ -105,6 +105,21 @@ export const apiSlice = createApi({
           ? [...result.rooms.map((r) => ({ type: "Room", id: r._id })), { type: "Room", id: "LIST" }]
           : [{ type: "Room", id: "LIST" }],
     }),
+    // Same /api/rooms route as listRooms, but a distinct cache entry keyed
+    // on the date range too — Create Booking's room picker (Step 2) calls
+    // this once check-in/check-out are set, to mark each room's
+    // `availableForDates` without disturbing listRooms' plain
+    // propertyId-only cache used elsewhere (RoomsCard, Room Status).
+    listRoomsForDates: builder.query({
+      query: ({ propertyId, checkInDate, checkOutDate }) => ({
+        url: "/api/rooms",
+        params: { propertyId, checkInDate, checkOutDate },
+      }),
+      providesTags: (result) =>
+        result?.rooms
+          ? [...result.rooms.map((r) => ({ type: "Room", id: r._id })), { type: "Room", id: "LIST" }]
+          : [{ type: "Room", id: "LIST" }],
+    }),
     createRoom: builder.mutation({
       query: (body) => ({ url: "/api/rooms", method: "POST", body }),
       invalidatesTags: [{ type: "Room", id: "LIST" }],
@@ -253,6 +268,7 @@ export const {
   useUpdateRoomTypeMutation,
   useDeleteRoomTypeMutation,
   useListRoomsQuery,
+  useListRoomsForDatesQuery,
   useCreateRoomMutation,
   useBulkCreateRoomsMutation,
   useUpdateRoomMutation,
