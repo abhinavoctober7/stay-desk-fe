@@ -19,7 +19,12 @@ import ErrorMessage from "./ErrorMessage"
 import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
-import { useCreateReservationMutation, useCreateGuestMutation, useListRoomsForDatesQuery } from "../store/apiSlice"
+import {
+  useCreateReservationMutation,
+  useCreateGuestMutation,
+  useListRoomsForDatesQuery,
+  useLazyFindGuestByAadhaarQuery,
+} from "../store/apiSlice"
 import { addDays, nightsBetween, toISODate } from "../lib/date"
 import { computePricingPreview, gstRateForNightlyRate } from "../lib/gst"
 import { BOOKING_SOURCE_OPTIONS } from "../lib/reservationOptions"
@@ -117,6 +122,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [fieldErrors, setFieldErrors] = useState(emptyFieldErrors)
   const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
   const [createGuest] = useCreateGuestMutation()
+  const [triggerFindGuestByAadhaar] = useLazyFindGuestByAadhaarQuery()
 
   // Once both dates are picked (Step 2), re-fetch rooms with
   // `availableForDates` computed server-side for that exact range —
@@ -190,16 +196,56 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     })
   }
 
+  // An Aadhaar card itself never prints a phone number — but if this exact
+  // Aadhaar number already belongs to a returning guest, their existing
+  // record has one on file. Only fills fields still blank, same as the OCR
+  // merge itself; silently does nothing if no match or the lookup fails,
+  // since this is a best-effort convenience, not something to block on.
+  async function autofillFromExistingGuest(aadhaarNumber, applyUpdater, clearErrorsFn) {
+    if (!/^\d{12}$/.test(aadhaarNumber)) return
+    try {
+      const { data } = await triggerFindGuestByAadhaar(aadhaarNumber)
+      const existing = data?.guest
+      if (!existing) return
+      applyUpdater((g) => ({
+        ...g,
+        name: g.name || existing.name || g.name,
+        phone: g.phone || existing.phone || g.phone,
+        address: g.address || existing.address || g.address,
+      }))
+      clearErrorsFn(["name", "phone", "address"])
+    } catch {
+      // best-effort — silently skip
+    }
+  }
+
   const mergeExtractedFieldsForMain = (fields) => {
-    setMainGuest((g) => mergeExtractedGuestFields(g, fields))
+    let merged
+    setMainGuest((g) => {
+      merged = mergeExtractedGuestFields(g, fields)
+      return merged
+    })
     clearMainGuestErrors(["name", "phone", "aadhaarNumber", "address"])
+    if (merged) autofillFromExistingGuest(merged.aadhaarNumber, setMainGuest, clearMainGuestErrors)
   }
 
   const mergeExtractedFieldsForAdditionalRow = (id, fields) => {
+    let merged
     setAdditionalGuestRows((rows) =>
-      rows.map((row) => (row.id === id ? mergeExtractedGuestFields(row, fields) : row))
+      rows.map((row) => {
+        if (row.id !== id) return row
+        merged = mergeExtractedGuestFields(row, fields)
+        return merged
+      })
     )
     clearAdditionalGuestErrors(id, ["name", "phone", "aadhaarNumber", "address"])
+    if (merged) {
+      autofillFromExistingGuest(
+        merged.aadhaarNumber,
+        (updater) => setAdditionalGuestRows((rows) => rows.map((row) => (row.id === id ? updater(row) : row))),
+        (fields) => clearAdditionalGuestErrors(id, fields)
+      )
+    }
   }
 
   function buildGuestBody(guest) {

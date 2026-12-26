@@ -174,6 +174,12 @@ export const apiSlice = createApi({
       query: (body) => ({ url: "/api/guests", method: "POST", body }),
       invalidatesTags: [{ type: "Guest", id: "LIST" }],
     }),
+    // Triggered (via the lazy hook) right after an Aadhaar scan extracts a
+    // 12-digit number — an Aadhaar card itself never prints a phone number,
+    // but a returning guest's existing record already has one on file.
+    findGuestByAadhaar: builder.query({
+      query: (aadhaarNumber) => ({ url: "/api/guests/lookup-by-aadhaar", params: { aadhaarNumber } }),
+    }),
     // Proxies an Aadhaar scan to the backend, which calls OpenAI (GPT-4o
     // Vision) to extract it — no toast on success, this is an inline
     // autofill step, not a user-facing create/update action.
@@ -276,6 +282,7 @@ export const {
   useUpdateRoomStatusMutation,
   useLazySearchGuestsQuery,
   useCreateGuestMutation,
+  useLazyFindGuestByAadhaarQuery,
   useScanAadhaarImageMutation,
   useListReservationsQuery,
   useGetReservationQuery,
