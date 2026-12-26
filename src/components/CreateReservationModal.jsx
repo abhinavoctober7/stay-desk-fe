@@ -745,7 +745,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
             {nights > 0 && (
               <div className="flex flex-col gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
-                {roomBreakdown.map((room) => (
+                {roomBreakdown.length > 1 && roomBreakdown.map((room) => (
                   <div key={room.id} className="flex flex-col gap-1 border-b border-border pb-3 last:border-b-0 last:pb-0">
                     <p className="truncate font-medium text-foreground">
                       {room.label} ({nights} night{nights !== 1 ? "s" : ""})
