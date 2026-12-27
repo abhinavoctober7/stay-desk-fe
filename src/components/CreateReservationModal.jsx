@@ -451,14 +451,20 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     if (step === 1) {
       const roomErrors = computeRoomErrors()
       const { checkInDateError, checkOutDateError } = computeDateErrors()
-      setFieldErrors((prev) => ({ ...prev, rooms: roomErrors, checkInDate: checkInDateError, checkOutDate: checkOutDateError }))
-      return Object.keys(roomErrors).length === 0 && !checkInDateError && !checkOutDateError
+      const sourceError = source ? null : "Select how this guest found you."
+      setFieldErrors((prev) => ({
+        ...prev,
+        rooms: roomErrors,
+        checkInDate: checkInDateError,
+        checkOutDate: checkOutDateError,
+        source: sourceError,
+      }))
+      return Object.keys(roomErrors).length === 0 && !checkInDateError && !checkOutDateError && !sourceError
     }
     if (step === 2) {
       const mainGuestErrors = validateGuestFields(mainGuest)
-      const sourceError = source ? null : "Select how this guest found you."
-      setFieldErrors((prev) => ({ ...prev, mainGuest: mainGuestErrors, source: sourceError }))
-      return Object.keys(mainGuestErrors).length === 0 && !sourceError
+      setFieldErrors((prev) => ({ ...prev, mainGuest: mainGuestErrors }))
+      return Object.keys(mainGuestErrors).length === 0
     }
     if (step === 3) {
       const guestErrors = {}
@@ -503,8 +509,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       checkOutDate: checkOutDateError,
     })
 
-    if (Object.keys(roomErrors).length > 0 || checkInDateError || checkOutDateError) return setCurrentStep(1)
-    if (Object.keys(mainGuestErrors).length > 0 || sourceError) return setCurrentStep(2)
+    if (Object.keys(roomErrors).length > 0 || checkInDateError || checkOutDateError || sourceError) return setCurrentStep(1)
+    if (Object.keys(mainGuestErrors).length > 0) return setCurrentStep(2)
     if (Object.keys(guestErrors).length > 0 || Object.keys(childErrors).length > 0) return setCurrentStep(3)
 
     // Additional guests are entirely optional — a row left blank (no name)
@@ -590,6 +596,19 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         <div className="flex min-h-[calc(85vh-216px)] flex-col gap-4">
         {currentStep === 1 && (
           <>
+            <Field label="Source of Booking" required error={fieldErrors.source}>
+              <Dropdown
+                value={source}
+                onChange={(v) => {
+                  setSource(v)
+                  setFieldErrors((prev) => (prev.source ? { ...prev, source: null } : prev))
+                }}
+                options={BOOKING_SOURCE_OPTIONS}
+                placeholder="Select source"
+                error={Boolean(fieldErrors.source)}
+              />
+            </Field>
+
             <div className="grid grid-cols-2 gap-3">
               <Field label="Check-in Date" required error={fieldErrors.checkInDate}>
                 <DatePicker
@@ -702,18 +721,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
         {currentStep === 2 && (
           <>
-            <Field label="Source of Booking" required error={fieldErrors.source}>
-              <Dropdown
-                value={source}
-                onChange={(v) => {
-                  setSource(v)
-                  setFieldErrors((prev) => (prev.source ? { ...prev, source: null } : prev))
-                }}
-                options={BOOKING_SOURCE_OPTIONS}
-                placeholder="Select source"
-                error={Boolean(fieldErrors.source)}
-              />
-            </Field>
             <GuestDetailFields
               value={mainGuest}
               errors={fieldErrors.mainGuest}
