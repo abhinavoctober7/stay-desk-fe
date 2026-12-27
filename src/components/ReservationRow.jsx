@@ -47,7 +47,7 @@ export default function ReservationRow({ reservation, onClick, onEdit, onView, s
       <button
         type="button"
         onClick={onClick}
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-sm font-semibold ${
           hasDue ? "bg-warning/15 text-warning" : "bg-accent/15 text-accent"
         }`}
       >
