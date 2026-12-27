@@ -43,7 +43,7 @@ export default function ReservationRow({ reservation, onClick, onEdit, onView, s
   const hasDue = reservation.balanceDue > 0 && reservation.status !== "cancelled"
 
   return (
-    <div className="flex w-full gap-3 rounded-lg border border-border bg-nav-surface p-3.5 transition-colors hover:border-border-hover">
+    <div className="flex w-full gap-3 rounded-xl border border-border-strong bg-nav-surface p-4 shadow-md shadow-black/20 transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lg hover:shadow-black/30">
       <button
         type="button"
         onClick={onClick}
