@@ -34,7 +34,7 @@ import { BOOKING_SOURCE_OPTIONS } from "../lib/reservationOptions"
 // across midnight.
 const TODAY_ISO = toISODate(new Date())
 
-const STEP_LABELS = ["Main Guest", "Dates, Rooms & Occupancy", "Other Guests", "Payment"]
+const STEP_LABELS = ["Dates, Rooms & Occupancy", "Main Guest", "Other Guests", "Payment"]
 
 function emptyFieldErrors() {
   return { mainGuest: {}, source: null, guests: {}, children: {}, rooms: {}, checkInDate: null, checkOutDate: null }
@@ -47,7 +47,7 @@ function emptyFieldErrors() {
 //
 // Broken into 4 steps (main guest + source, rooms + occupancy, other
 // guests, dates/tax/payment) rather than one long scroll — occupancy
-// (adults/children) entered in Step 2 drives exactly how many additional
+// (adults/children) entered in Step 1 drives exactly how many additional
 // guest-detail blocks Step 3 asks for.
 export default function CreateReservationModal({ propertyId, rooms, onCreated, onClose }) {
   const [currentStep, setCurrentStep] = useState(1)
@@ -63,7 +63,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [childrenCount, setChildrenCount] = useState(0)
 
   // One optional name/age row per child (Step 3) — nothing shows until the
-  // user clicks "+ Add Child", capped at `childrenCount` (Step 2). If
+  // user clicks "+ Add Child", capped at `childrenCount` (Step 1). If
   // childrenCount drops below the rows already added, trim from the end —
   // no data-loss confirm like adults get, a child's name/age is optional
   // and low-stakes, unlike a guest's full KYC.
@@ -106,7 +106,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [roomRows, setRoomRows] = useState(() => [makeEmptyRoomRow()])
   const [pendingRemoveRoomId, setPendingRemoveRoomId] = useState(null)
 
-  // Guests 2+ — count kept in sync with `adultsCount` (Step 2). Each row
+  // Guests 2+ — count kept in sync with `adultsCount` (Step 1). Each row
   // gets a stable `id` (not just its array index) so removing one doesn't
   // misattribute another row's uploaded scan/OCR state — or its field
   // errors — after the array shifts.
@@ -131,7 +131,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [createGuest] = useCreateGuestMutation()
   const [triggerFindGuestByAadhaar] = useLazyFindGuestByAadhaarQuery()
 
-  // Once both dates are picked (Step 2), re-fetch rooms with
+  // Once both dates are picked (Step 1), re-fetch rooms with
   // `availableForDates` computed server-side for that exact range —
   // housekeepingStatus alone doesn't know about a future booking that
   // overlaps these dates. Falls back to the plain `rooms` prop until then.
@@ -449,16 +449,16 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // progress without forcing the user to fix every later step first.
   function validateStep(step) {
     if (step === 1) {
-      const mainGuestErrors = validateGuestFields(mainGuest)
-      const sourceError = source ? null : "Select how this guest found you."
-      setFieldErrors((prev) => ({ ...prev, mainGuest: mainGuestErrors, source: sourceError }))
-      return Object.keys(mainGuestErrors).length === 0 && !sourceError
-    }
-    if (step === 2) {
       const roomErrors = computeRoomErrors()
       const { checkInDateError, checkOutDateError } = computeDateErrors()
       setFieldErrors((prev) => ({ ...prev, rooms: roomErrors, checkInDate: checkInDateError, checkOutDate: checkOutDateError }))
       return Object.keys(roomErrors).length === 0 && !checkInDateError && !checkOutDateError
+    }
+    if (step === 2) {
+      const mainGuestErrors = validateGuestFields(mainGuest)
+      const sourceError = source ? null : "Select how this guest found you."
+      setFieldErrors((prev) => ({ ...prev, mainGuest: mainGuestErrors, source: sourceError }))
+      return Object.keys(mainGuestErrors).length === 0 && !sourceError
     }
     if (step === 3) {
       const guestErrors = {}
@@ -503,8 +503,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       checkOutDate: checkOutDateError,
     })
 
-    if (Object.keys(mainGuestErrors).length > 0 || sourceError) return setCurrentStep(1)
-    if (Object.keys(roomErrors).length > 0 || checkInDateError || checkOutDateError) return setCurrentStep(2)
+    if (Object.keys(roomErrors).length > 0 || checkInDateError || checkOutDateError) return setCurrentStep(1)
+    if (Object.keys(mainGuestErrors).length > 0 || sourceError) return setCurrentStep(2)
     if (Object.keys(guestErrors).length > 0 || Object.keys(childErrors).length > 0) return setCurrentStep(3)
 
     // Additional guests are entirely optional — a row left blank (no name)
@@ -589,30 +589,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             view past it (the footer is pinned, not inside this area). */}
         <div className="flex min-h-[calc(85vh-216px)] flex-col gap-4">
         {currentStep === 1 && (
-          <>
-            <Field label="Source of Booking" required error={fieldErrors.source}>
-              <Dropdown
-                value={source}
-                onChange={(v) => {
-                  setSource(v)
-                  setFieldErrors((prev) => (prev.source ? { ...prev, source: null } : prev))
-                }}
-                options={BOOKING_SOURCE_OPTIONS}
-                placeholder="Select source"
-                error={Boolean(fieldErrors.source)}
-              />
-            </Field>
-            <GuestDetailFields
-              value={mainGuest}
-              errors={fieldErrors.mainGuest}
-              onChange={updateMainGuest}
-              onExtracted={mergeExtractedFieldsForMain}
-              isReturningGuest={mainGuestIsReturning}
-            />
-          </>
-        )}
-
-        {currentStep === 2 && (
           <>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Check-in Date" required error={fieldErrors.checkInDate}>
@@ -724,6 +700,30 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           </>
         )}
 
+        {currentStep === 2 && (
+          <>
+            <Field label="Source of Booking" required error={fieldErrors.source}>
+              <Dropdown
+                value={source}
+                onChange={(v) => {
+                  setSource(v)
+                  setFieldErrors((prev) => (prev.source ? { ...prev, source: null } : prev))
+                }}
+                options={BOOKING_SOURCE_OPTIONS}
+                placeholder="Select source"
+                error={Boolean(fieldErrors.source)}
+              />
+            </Field>
+            <GuestDetailFields
+              value={mainGuest}
+              errors={fieldErrors.mainGuest}
+              onChange={updateMainGuest}
+              onExtracted={mergeExtractedFieldsForMain}
+              isReturningGuest={mainGuestIsReturning}
+            />
+          </>
+        )}
+
         {currentStep === 3 && (
           <>
             <Field label="Other Guests">
@@ -750,8 +750,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 {additionalGuestRows.length >= Math.max(adultsCount - 1, 0) && (
                   <p className="text-xs text-muted">
                     {adultsCount - 1 <= 0
-                      ? "Increase Adults in Step 2 to add other guests."
-                      : `Reached the Adults limit set in Step 2 (${adultsCount - 1}).`}
+                      ? "Increase Adults in Step 1 to add other guests."
+                      : `Reached the Adults limit set in Step 1 (${adultsCount - 1}).`}
                   </p>
                 )}
               </div>
@@ -796,8 +796,8 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 {childDetails.length >= childrenCount && (
                   <p className="text-xs text-muted">
                     {childrenCount <= 0
-                      ? "Increase Children in Step 2 to add children."
-                      : `Reached the Children limit set in Step 2 (${childrenCount}).`}
+                      ? "Increase Children in Step 1 to add children."
+                      : `Reached the Children limit set in Step 1 (${childrenCount}).`}
                   </p>
                 )}
               </div>
