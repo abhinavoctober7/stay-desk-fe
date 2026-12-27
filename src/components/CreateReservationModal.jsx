@@ -760,10 +760,20 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                         const room = roomsForDates.find((r) => r._id === row.roomId)
                         const rowErrors = fieldErrors.rooms[row.id] ?? {}
                         return (
-                          <div key={row.id} className="flex items-center gap-3">
-                            <p className="min-w-0 flex-1 truncate text-sm text-foreground">
-                              {room ? `${room.roomNumber} · ${room.roomTypeId?.name ?? "Unknown type"}` : "Room"}
-                            </p>
+                          <div
+                            key={row.id}
+                            className="flex items-center gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-2.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-foreground">
+                                {room?.roomNumber ?? "Room"}
+                              </p>
+                              {room?.roomTypeId?.name && (
+                                <span className="mt-0.5 inline-flex truncate rounded-md border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                                  {room.roomTypeId.name}
+                                </span>
+                              )}
+                            </div>
                             <div className="w-32 shrink-0">
                               <CurrencyInput
                                 min="0"
