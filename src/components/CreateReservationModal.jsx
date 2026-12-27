@@ -690,6 +690,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                     onChange={(iso) => {
                       setCheckInDate(iso)
                       if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
+                      setRoomRows([])
                       setFieldErrors((prev) => (prev.checkInDate ? { ...prev, checkInDate: null } : prev))
                     }}
                   />
@@ -702,6 +703,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                   minDateIso={checkInDate ? addDays(checkInDate, 1) : TODAY_ISO}
                   onChange={(iso) => {
                     setCheckOutDate(iso)
+                    setRoomRows([])
                     setFieldErrors((prev) => (prev.checkOutDate ? { ...prev, checkOutDate: null } : prev))
                   }}
                 />
@@ -727,25 +729,23 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             )}
 
             <Field label="Rooms" required error={fieldErrors.roomsGeneral}>
-              {!checkingAvailability && availableRoomCount === 0 ? (
+              {!checkInDate || !checkOutDate ? (
+                <p className="rounded-md border border-dashed border-border-strong px-3.5 py-4 text-center text-sm text-muted">
+                  Select check-in and check-out dates first to see available rooms.
+                </p>
+              ) : !checkingAvailability && availableRoomCount === 0 ? (
                 <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-danger/40 bg-danger/5 px-4 py-6 text-center">
-                  <p className="text-sm font-medium text-foreground">
-                    {checkInDate && checkOutDate ? "No rooms available for these dates." : "No rooms available."}
-                  </p>
+                  <p className="text-sm font-medium text-foreground">No rooms available for these dates.</p>
                   <p className="text-xs text-muted">
-                    {checkInDate && checkOutDate
-                      ? "Try a different date range, or split the stay across more than one booking."
-                      : "All rooms are currently occupied or otherwise unavailable."}
+                    Try a different date range, or split the stay across more than one booking.
                   </p>
-                  {checkInDate && checkOutDate && (
-                    <SecondaryButton
-                      type="button"
-                      onClick={() => checkInFieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
-                      className="mt-1 !w-auto px-4"
-                    >
-                      Change dates
-                    </SecondaryButton>
-                  )}
+                  <SecondaryButton
+                    type="button"
+                    onClick={() => checkInFieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                    className="mt-1 !w-auto px-4"
+                  >
+                    Change dates
+                  </SecondaryButton>
                 </div>
               ) : (
                 <>
