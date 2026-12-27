@@ -111,9 +111,9 @@ export const apiSlice = createApi({
     // `availableForDates` without disturbing listRooms' plain
     // propertyId-only cache used elsewhere (RoomsCard, Room Status).
     listRoomsForDates: builder.query({
-      query: ({ propertyId, checkInDate, checkOutDate }) => ({
+      query: ({ propertyId, checkInDate, checkOutDate, excludeReservationId }) => ({
         url: "/api/rooms",
-        params: { propertyId, checkInDate, checkOutDate },
+        params: { propertyId, checkInDate, checkOutDate, excludeReservationId },
       }),
       providesTags: (result) =>
         result?.rooms
@@ -174,6 +174,14 @@ export const apiSlice = createApi({
       query: (body) => ({ url: "/api/guests", method: "POST", body }),
       invalidatesTags: [{ type: "Guest", id: "LIST" }],
     }),
+    // Edit Booking's Guests step — an already-persisted guest gets its
+    // name/phone/address updated in place rather than a fresh Guest doc
+    // created on every save (which is what the create flow intentionally
+    // does, since there's no existing record to update yet).
+    updateGuest: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/guests/${id}`, method: "PATCH", body }),
+      invalidatesTags: (result, error, { id }) => [{ type: "Guest", id }, { type: "Guest", id: "LIST" }],
+    }),
     // Triggered (via the lazy hook) right after an Aadhaar scan extracts a
     // 12-digit number — an Aadhaar card itself never prints a phone number,
     // but a returning guest's existing record already has one on file.
@@ -208,6 +216,14 @@ export const apiSlice = createApi({
     createReservation: builder.mutation({
       query: (body) => ({ url: "/api/reservations", method: "POST", body }),
       invalidatesTags: [{ type: "Reservation", id: "LIST" }],
+    }),
+    updateReservation: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}`, method: "PATCH", body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+        { type: "Room", id: "LIST" },
+      ],
     }),
     cancelReservation: builder.mutation({
       query: ({ id, reason }) => ({ url: `/api/reservations/${id}/cancel`, method: "PATCH", body: { reason } }),
@@ -282,11 +298,13 @@ export const {
   useUpdateRoomStatusMutation,
   useLazySearchGuestsQuery,
   useCreateGuestMutation,
+  useUpdateGuestMutation,
   useLazyFindGuestByAadhaarQuery,
   useScanAadhaarImageMutation,
   useListReservationsQuery,
   useGetReservationQuery,
   useCreateReservationMutation,
+  useUpdateReservationMutation,
   useCancelReservationMutation,
   useCheckInReservationMutation,
   useCheckOutReservationMutation,

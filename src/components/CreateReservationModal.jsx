@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useDispatch } from "react-redux"
 import Drawer from "./Drawer"
 import WizardSteps from "./WizardSteps"
@@ -23,7 +23,9 @@ import SecondaryButton from "./SecondaryButton"
 import {
   apiSlice,
   useCreateReservationMutation,
+  useUpdateReservationMutation,
   useCreateGuestMutation,
+  useUpdateGuestMutation,
   useListRoomsForDatesQuery,
   useLazyFindGuestByAadhaarQuery,
 } from "../store/apiSlice"
@@ -37,6 +39,46 @@ import { BOOKING_SOURCE_OPTIONS } from "../lib/reservationOptions"
 const TODAY_ISO = toISODate(new Date())
 
 const STEP_LABELS = ["Dates, Rooms & Occupancy", "Guests", "Payment"]
+
+// Edit Booking pre-fill — every room carries the same additional-guest list
+// (no per-room assignment UI), so dedupe across rooms and exclude the
+// primary guest. Mirrors ReservationDetailModal's identical derivation.
+function deriveAdditionalGuestsFromReservation(reservation) {
+  if (!reservation) return []
+  const seen = new Set([String(reservation.guestId?._id)])
+  const guests = []
+  for (const room of reservation.rooms) {
+    for (const guest of room.guestIds ?? []) {
+      if (!seen.has(String(guest._id))) {
+        seen.add(String(guest._id))
+        guests.push(guest)
+      }
+    }
+  }
+  return guests
+}
+
+// Edit Booking pre-fill — a row sourced from an already-persisted Guest
+// doc: `_existingGuestId` routes handleSubmit to update it in place instead
+// of creating a new one, `_hasExistingScan` skips re-requiring an Aadhaar
+// upload (see GuestDetailFields.validateGuestFields).
+function guestToRow(guest) {
+  // Guest.documents[] (not a flat field) is where an Aadhaar number actually
+  // lives on a persisted guest — GuestDetailFields' own shape just flattens
+  // it for the form, same convention buildGuestBody()/createGuest() already
+  // use going the other direction.
+  const aadhaarDoc = guest.documents?.find((d) => d.type === "aadhaar")
+  return {
+    name: guest.name ?? "",
+    phone: guest.phone ?? "",
+    aadhaarNumber: aadhaarDoc?.number ?? "",
+    address: guest.address ?? "",
+    idScanFrontFile: null,
+    idScanBackFile: null,
+    _existingGuestId: guest._id,
+    _hasExistingScan: Boolean(aadhaarDoc),
+  }
+}
 
 function emptyFieldErrors() {
   return {
@@ -60,7 +102,11 @@ function emptyFieldErrors() {
 // than one long scroll — occupancy (adults/children) entered in Step 1
 // drives exactly how many additional guest-detail blocks the Guests step
 // asks for.
-export default function CreateReservationModal({ propertyId, rooms, onCreated, onClose }) {
+// `reservation` (optional) — Edit Booking: same wizard, pre-filled from an
+// existing confirmed reservation, submitting via updateReservation instead
+// of createReservation. Every other prop/behavior is shared with Create.
+export default function CreateReservationModal({ propertyId, rooms, reservation, viewOnly = false, onCreated, onClose }) {
+  const isEditing = Boolean(reservation) && !viewOnly
   const dispatch = useDispatch()
 
   // One key per mount of this modal (one booking attempt) — stays the same
@@ -73,23 +119,33 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
   const [currentStep, setCurrentStep] = useState(1)
 
-  const [mainGuest, setMainGuest] = useState(() => makeEmptyGuest())
+  const [mainGuest, setMainGuest] = useState(() =>
+    reservation?.guestId ? guestToRow(reservation.guestId) : makeEmptyGuest()
+  )
   // True once an Aadhaar scan's number matched an existing guest record —
   // shown as a banner so staff know phone/address came from that record,
   // not off the card itself. Reset at the start of each new scan attempt.
   const [mainGuestIsReturning, setMainGuestIsReturning] = useState(false)
-  const [source, setSource] = useState("walk_in")
+  const [source, setSource] = useState(() => reservation?.source ?? "walk_in")
 
-  const [adultsCount, setAdultsCount] = useState(1)
-  const [childrenCount, setChildrenCount] = useState(0)
+  // Computed once at mount, not on every render — this only needs to seed
+  // the initial additionalGuestRows/adultsCount below, same "one mount, one
+  // attempt" reasoning as idempotencyKeyRef.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const initialAdditionalGuests = useMemo(() => deriveAdditionalGuestsFromReservation(reservation), [])
+
+  const [adultsCount, setAdultsCount] = useState(() => (reservation ? 1 + initialAdditionalGuests.length : 1))
+  const [childrenCount, setChildrenCount] = useState(() => reservation?.childrenCount ?? 0)
 
   // One optional name/age row per child (the Guests step) — nothing shows until the
   // user clicks "+ Add Child", capped at `childrenCount` (Step 1). If
   // childrenCount drops below the rows already added, trim from the end —
   // no data-loss confirm like adults get, a child's name/age is optional
   // and low-stakes, unlike a guest's full KYC.
-  const nextChildRowId = useRef(1)
-  const [childDetails, setChildDetails] = useState([])
+  const nextChildRowId = useRef((reservation?.children?.length ?? 0) + 1)
+  const [childDetails, setChildDetails] = useState(() =>
+    (reservation?.children ?? []).map((c, i) => ({ id: i + 1, name: c.name ?? "", age: c.age != null ? String(c.age) : "" }))
+  )
   useEffect(() => {
     setChildDetails((rows) => (rows.length > childrenCount ? rows.slice(0, childrenCount) : rows))
   }, [childrenCount])
@@ -126,16 +182,24 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // RoomMultiSelect (a genuine multi-select, not a dropdown-per-row), not
   // by an "+ Add Room" button. Starts empty; clicking an available tile
   // toggles it on (push a row) or off (remove it).
-  const nextRoomRowId = useRef(1)
-  const [roomRows, setRoomRows] = useState(() => [])
+  const nextRoomRowId = useRef((reservation?.rooms?.length ?? 0) + 1)
+  const [roomRows, setRoomRows] = useState(() =>
+    (reservation?.rooms ?? []).map((r, i) => ({
+      id: i + 1,
+      roomId: r.roomId?._id ?? r.roomId,
+      nightlyRate: String(r.nightlyRate),
+    }))
+  )
   const checkInFieldRef = useRef(null)
 
   // Guests 2+ — count kept in sync with `adultsCount` (Step 1). Each row
   // gets a stable `id` (not just its array index) so removing one doesn't
   // misattribute another row's uploaded scan/OCR state — or its field
   // errors — after the array shifts.
-  const nextGuestRowId = useRef(1)
-  const [additionalGuestRows, setAdditionalGuestRows] = useState([])
+  const nextGuestRowId = useRef(initialAdditionalGuests.length + 1)
+  const [additionalGuestRows, setAdditionalGuestRows] = useState(() =>
+    initialAdditionalGuests.map((g, i) => ({ id: i + 1, ...guestToRow(g) }))
+  )
   // Row ids whose Aadhaar scan matched an existing guest record — same
   // "returning guest" banner as mainGuestIsReturning, per row.
   const [returningGuestRowIds, setReturningGuestRowIds] = useState(() => new Set())
@@ -144,15 +208,18 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // already entered for guest(s) that count would remove.
   const [pendingAdultsCount, setPendingAdultsCount] = useState(null)
 
-  const [checkInDate, setCheckInDate] = useState("")
-  const [checkOutDate, setCheckOutDate] = useState("")
-  const [advancePaid, setAdvancePaid] = useState("")
-  const [taxInclusive, setTaxInclusive] = useState(false)
+  const [checkInDate, setCheckInDate] = useState(() => reservation?.checkInDate?.slice(0, 10) ?? "")
+  const [checkOutDate, setCheckOutDate] = useState(() => reservation?.checkOutDate?.slice(0, 10) ?? "")
+  const [advancePaid, setAdvancePaid] = useState(() => (reservation ? String(reservation.advancePaid) : ""))
+  const [taxInclusive, setTaxInclusive] = useState(() => reservation?.taxInclusive ?? false)
 
   const [error, setError] = useState("")
   const [fieldErrors, setFieldErrors] = useState(emptyFieldErrors)
-  const [createReservation, { isLoading: submitting }] = useCreateReservationMutation()
+  const [createReservation, { isLoading: creating }] = useCreateReservationMutation()
+  const [updateReservation, { isLoading: updating }] = useUpdateReservationMutation()
+  const submitting = creating || updating
   const [createGuest] = useCreateGuestMutation()
+  const [updateGuest] = useUpdateGuestMutation()
   const [triggerFindGuestByAadhaar] = useLazyFindGuestByAadhaarQuery()
 
   // Debounces the dates that actually drive the availability query — picking
@@ -172,7 +239,14 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // housekeepingStatus alone doesn't know about a future booking that
   // overlaps these dates. Falls back to the plain `rooms` prop until then.
   const { data: roomsForDatesData, isFetching: loadingRoomsForDates } = useListRoomsForDatesQuery(
-    { propertyId, checkInDate: debouncedDates.checkInDate, checkOutDate: debouncedDates.checkOutDate },
+    {
+      propertyId,
+      checkInDate: debouncedDates.checkInDate,
+      checkOutDate: debouncedDates.checkOutDate,
+      // Otherwise this booking's own current room(s) would show up "Booked"
+      // against itself for these exact dates.
+      excludeReservationId: reservation?._id,
+    },
     { skip: !debouncedDates.checkInDate || !debouncedDates.checkOutDate }
   )
   const roomsForDates = checkInDate && checkOutDate ? (roomsForDatesData?.rooms ?? rooms) : rooms
@@ -551,7 +625,9 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   }
 
   const handleNext = () => {
-    if (!validateStep(currentStep)) return
+    // Nothing to validate when just viewing — every field is pre-filled
+    // from a real reservation and none of it can be changed anyway.
+    if (!viewOnly && !validateStep(currentStep)) return
     setCurrentStep((s) => Math.min(s + 1, 3))
   }
   const handleBack = () => setCurrentStep((s) => Math.max(s - 1, 1))
@@ -596,8 +672,24 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     const guestIds = []
     try {
       for (const guest of [mainGuest, ...additionalGuestsToSave]) {
-        const { guest: created } = await createGuest(buildGuestBody(guest)).unwrap()
-        guestIds.push(created._id)
+        // Editing an already-persisted guest updates it in place (and, for
+        // now, only name/phone/address — updateGuest doesn't take a fresh
+        // Aadhaar scan/document, so re-scanning during an edit still
+        // refreshes these text fields but doesn't replace the file on
+        // record). A brand-new row (added during this edit, or Create's
+        // only path) still gets its own fresh Guest doc.
+        if (guest._existingGuestId) {
+          await updateGuest({
+            id: guest._existingGuestId,
+            name: guest.name,
+            phone: guest.phone,
+            address: guest.address,
+          }).unwrap()
+          guestIds.push(guest._existingGuestId)
+        } else {
+          const { guest: created } = await createGuest(buildGuestBody(guest)).unwrap()
+          guestIds.push(created._id)
+        }
       }
     } catch (err) {
       setError(err.message)
@@ -606,22 +698,26 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
     const [guestId, ...additionalGuestIds] = guestIds
 
+    const body = {
+      propertyId,
+      guestId,
+      additionalGuestIds,
+      source,
+      childrenCount,
+      children: childDetails.map((row) => ({ name: row.name, age: row.age === "" ? null : Number(row.age) })),
+      checkInDate,
+      checkOutDate,
+      rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
+      advancePaid: advancePaid === "" ? 0 : Number(advancePaid),
+      taxInclusive,
+    }
+    if (!isEditing) body.idempotencyKey = idempotencyKeyRef.current
+
     try {
-      const { reservation } = await createReservation({
-        propertyId,
-        guestId,
-        additionalGuestIds,
-        source,
-        childrenCount,
-        children: childDetails.map((row) => ({ name: row.name, age: row.age === "" ? null : Number(row.age) })),
-        checkInDate,
-        checkOutDate,
-        rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
-        advancePaid: advancePaid === "" ? 0 : Number(advancePaid),
-        taxInclusive,
-        idempotencyKey: idempotencyKeyRef.current,
-      }).unwrap()
-      onCreated(reservation)
+      const { reservation: savedReservation } = isEditing
+        ? await updateReservation({ id: reservation._id, ...body }).unwrap()
+        : await createReservation(body).unwrap()
+      onCreated(savedReservation)
     } catch (err) {
       // 409 = someone else won the race for one of these rooms/dates between
       // this modal loading and Create being clicked. The server's response
@@ -634,7 +730,12 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         dispatch(
           apiSlice.util.upsertQueryData(
             "listRoomsForDates",
-            { propertyId, checkInDate: debouncedDates.checkInDate, checkOutDate: debouncedDates.checkOutDate },
+            {
+              propertyId,
+              checkInDate: debouncedDates.checkInDate,
+              checkOutDate: debouncedDates.checkOutDate,
+              excludeReservationId: reservation?._id,
+            },
             { rooms: freshRooms }
           )
         )
@@ -653,7 +754,13 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
 
   return (
     <Drawer
-      title="New Booking"
+      title={
+        viewOnly
+          ? `Booking Details — ${reservation.reservationCode}`
+          : isEditing
+            ? `Edit Booking — ${reservation.reservationCode}`
+            : "New Booking"
+      }
       onClose={onClose}
       scrollResetKey={currentStep}
       subHeader={<WizardSteps steps={STEP_LABELS} current={currentStep} onStepClick={(step) => setCurrentStep(step)} />}
@@ -680,15 +787,24 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 type="button"
                 onClick={handleNext}
                 disabled={
-                  currentStep === 1 && Boolean(checkInDate) && Boolean(checkOutDate) && !checkingAvailability && availableRoomCount === 0
+                  !viewOnly &&
+                  currentStep === 1 &&
+                  Boolean(checkInDate) &&
+                  Boolean(checkOutDate) &&
+                  !checkingAvailability &&
+                  availableRoomCount === 0
                 }
                 className="!w-auto px-5"
               >
                 Next
               </PrimaryButton>
+            ) : viewOnly ? (
+              <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
+                Close
+              </SecondaryButton>
             ) : (
               <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
-                Create Booking
+                {isEditing ? "Save Changes" : "Create Booking"}
               </PrimaryButton>
             )}
           </div>
@@ -701,7 +817,13 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             enough to look right on a big screen forces a pointless scrollbar
             on a short step on a shorter screen, since nothing scrolls into
             view past it (the footer is pinned, not inside this area). */}
-        <div className="flex min-h-[calc(100vh-216px)] flex-col gap-4">
+        {/* A native <fieldset disabled> instead of a <div> — view-only mode
+            disables every nested input/button/textarea/select for free,
+            without threading a `disabled` prop through every form control
+            in all 3 steps individually. `border-0 p-0 m-0 min-w-0` strips
+            the browser's default fieldset chrome so it's visually identical
+            to the plain div this replaces. */}
+        <fieldset disabled={viewOnly} className="flex min-h-[calc(100vh-216px)] min-w-0 flex-col gap-4 border-0 p-0 m-0">
         {currentStep === 1 && (
           <>
             <Field label="Source of Booking" required error={fieldErrors.source}>
@@ -1056,7 +1178,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
             </div>
           </>
         )}
-        </div>
+        </fieldset>
 
         {error && <ErrorMessage message={error} />}
       </div>

@@ -121,6 +121,15 @@ export function EyeIcon({ className }) {
   )
 }
 
+// Pencil — edit-row affordance (e.g. editing a confirmed booking).
+export function PencilIcon({ className }) {
+  return (
+    <NavIcon className={className}>
+      <path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+    </NavIcon>
+  )
+}
+
 // Trash — delete-row affordance (e.g. removing a tax config row).
 export function TrashIcon({ className }) {
   return (

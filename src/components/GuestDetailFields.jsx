@@ -59,7 +59,11 @@ export function validateGuestFields(guest, { required = true } = {}) {
     errors.address = "Enter the guest's address."
   }
 
-  if (required && !guest.idScanFrontFile) errors.idScanFrontFile = "Upload the front side of the Aadhaar card."
+  // Edit Booking pre-fills a row from an already-persisted guest (`_hasExistingScan`)
+  // — its Aadhaar scan is already on file, so re-uploading isn't required to save.
+  if (required && !guest.idScanFrontFile && !guest._hasExistingScan) {
+    errors.idScanFrontFile = "Upload the front side of the Aadhaar card."
+  }
   return errors
 }
 
@@ -106,7 +110,12 @@ export default function GuestDetailFields({
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Aadhaar Card Scan (Front)" required={required} error={errors.idScanFrontFile}>
+        <Field
+          label="Aadhaar Card Scan (Front)"
+          required={required}
+          error={errors.idScanFrontFile}
+          hint={value._hasExistingScan && !value.idScanFrontFile ? "Already on file — scan only to replace it." : undefined}
+        >
           <AadhaarScanInput
             label="Upload Front Side"
             side="front"

@@ -57,6 +57,8 @@ export default function Reservations() {
 
   const [showCreate, setShowCreate] = useState(false)
   const [selectedReservation, setSelectedReservation] = useState(null)
+  const [editingReservation, setEditingReservation] = useState(null)
+  const [viewingReservation, setViewingReservation] = useState(null)
 
   // Status filtering happens client-side (below) so every tab's count can be
   // shown at once — the server only needs to apply the search term.
@@ -170,6 +172,8 @@ export default function Reservations() {
                     reservation={reservation}
                     showDates={false}
                     onClick={() => setSelectedReservation(reservation)}
+                    onEdit={() => setEditingReservation(reservation)}
+                    onView={() => setViewingReservation(reservation)}
                   />
                 ))}
               </div>
@@ -187,11 +191,32 @@ export default function Reservations() {
         />
       )}
 
+      {editingReservation && (
+        <CreateReservationModal
+          propertyId={selectedId}
+          rooms={rooms}
+          reservation={editingReservation}
+          onClose={() => setEditingReservation(null)}
+          onCreated={() => setEditingReservation(null)}
+        />
+      )}
+
       {selectedReservation && (
         <ReservationDetailModal
           reservation={selectedReservation}
           onClose={() => setSelectedReservation(null)}
           onChanged={(updated) => setSelectedReservation(updated)}
+        />
+      )}
+
+      {viewingReservation && (
+        <CreateReservationModal
+          propertyId={selectedId}
+          rooms={rooms}
+          reservation={viewingReservation}
+          viewOnly
+          onClose={() => setViewingReservation(null)}
+          onCreated={() => setViewingReservation(null)}
         />
       )}
     </>
