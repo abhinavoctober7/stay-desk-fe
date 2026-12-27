@@ -1,4 +1,3 @@
-import { useState } from "react"
 import StatusBadge from "./StatusBadge"
 import { CheckIcon } from "./icons"
 
@@ -18,25 +17,13 @@ const ROOM_CARD_TONES = {
 // selection (a genuine multi-select, not one room at a time); the caller
 // keeps one entry per selected room for its own nightly rate/pricing.
 export default function RoomMultiSelect({ rooms, selectedRoomIds, onToggle }) {
-  const [query, setQuery] = useState("")
-  const visibleRooms = query.trim()
-    ? rooms.filter((r) => `${r.roomNumber} ${r.roomTypeId?.name ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))
-    : rooms
-
   return (
     <div className="flex flex-col gap-2.5">
-      <input
-        type="text"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search room number or type…"
-        className="w-full rounded-md border border-border bg-input-bg px-3.5 py-2 text-sm text-input-text outline-none placeholder-placeholder focus:border-accent"
-      />
-      {visibleRooms.length === 0 ? (
-        <p className="px-3 py-4 text-center text-sm text-muted">No matches.</p>
+      {rooms.length === 0 ? (
+        <p className="px-3 py-4 text-center text-sm text-muted">No rooms.</p>
       ) : (
         <div className="grid max-h-80 grid-cols-4 gap-2 overflow-y-auto rounded-md border border-border p-2 sm:grid-cols-5">
-          {visibleRooms.map((room) => {
+          {rooms.map((room) => {
             const isSelected = selectedRoomIds.includes(room._id)
             const bookedForDates = room.availableForDates === false
             const bookable = room.housekeepingStatus === "available" && !bookedForDates
