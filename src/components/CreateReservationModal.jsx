@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import Modal from "./Modal"
+import Drawer from "./Drawer"
 import WizardSteps from "./WizardSteps"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
@@ -615,7 +615,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   }
 
   return (
-    <Modal
+    <Drawer
       title="New Booking"
       onClose={onClose}
       scrollResetKey={currentStep}
@@ -659,12 +659,12 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
       }
     >
       <div className="flex flex-col gap-4">
-        {/* Ties to the same 85vh the dialog itself is capped at (minus header/
+        {/* Ties to the drawer's own full-viewport height (minus header/
             footer/padding) rather than a flat pixel value — a flat value tall
             enough to look right on a big screen forces a pointless scrollbar
             on a short step on a shorter screen, since nothing scrolls into
             view past it (the footer is pinned, not inside this area). */}
-        <div className="flex min-h-[calc(85vh-216px)] flex-col gap-4">
+        <div className="flex min-h-[calc(100vh-216px)] flex-col gap-4">
         {currentStep === 1 && (
           <>
             <Field label="Source of Booking" required error={fieldErrors.source}>
@@ -1032,6 +1032,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           }}
         />
       )}
-    </Modal>
+    </Drawer>
   )
 }
