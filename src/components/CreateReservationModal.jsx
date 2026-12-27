@@ -836,32 +836,45 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 label="Adults"
                 required
                 hint={
-                  <>
-                    Includes the main guest.
-                    {maxAdults != null && (
-                      <>
-                        <br />
-                        Max {maxAdults} for the selected room(s).
-                      </>
-                    )}
-                  </>
+                  roomRows.length === 0 ? (
+                    "Select a room first."
+                  ) : (
+                    <>
+                      Includes the main guest.
+                      {maxAdults != null && (
+                        <>
+                          <br />
+                          Max {maxAdults} for the selected room(s).
+                        </>
+                      )}
+                    </>
+                  )
                 }
               >
                 <CounterInput
                   onDecrement={() => commitAdultsCount(adultsCount - 1)}
                   onIncrement={() => commitAdultsCount(adultsCount + 1)}
-                  decrementDisabled={adultsCount <= 1}
-                  incrementDisabled={maxAdults != null && adultsCount >= maxAdults}
+                  decrementDisabled={roomRows.length === 0 || adultsCount <= 1}
+                  incrementDisabled={roomRows.length === 0 || (maxAdults != null && adultsCount >= maxAdults)}
                 >
                   <TextInput type="number" readOnly value={adultsCount} className="cursor-default text-center" />
                 </CounterInput>
               </Field>
-              <Field label="Children" hint={maxChildren != null ? `Max ${maxChildren} for the selected room(s).` : undefined}>
+              <Field
+                label="Children"
+                hint={
+                  roomRows.length === 0
+                    ? "Select a room first."
+                    : maxChildren != null
+                      ? `Max ${maxChildren} for the selected room(s).`
+                      : undefined
+                }
+              >
                 <CounterInput
                   onDecrement={() => setChildrenCount((n) => Math.max(n - 1, 0))}
                   onIncrement={() => setChildrenCount((n) => (maxChildren != null ? Math.min(n + 1, maxChildren) : n + 1))}
-                  decrementDisabled={childrenCount <= 0}
-                  incrementDisabled={maxChildren != null && childrenCount >= maxChildren}
+                  decrementDisabled={roomRows.length === 0 || childrenCount <= 0}
+                  incrementDisabled={roomRows.length === 0 || (maxChildren != null && childrenCount >= maxChildren)}
                 >
                   <TextInput type="number" readOnly value={childrenCount} className="cursor-default text-center" />
                 </CounterInput>
