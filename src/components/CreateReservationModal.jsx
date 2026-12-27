@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useDispatch } from "react-redux"
 import Drawer from "./Drawer"
 import WizardSteps from "./WizardSteps"
 import DatePicker from "./DatePicker"
@@ -20,6 +21,7 @@ import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
 import {
+  apiSlice,
   useCreateReservationMutation,
   useCreateGuestMutation,
   useListRoomsForDatesQuery,
@@ -59,6 +61,16 @@ function emptyFieldErrors() {
 // drives exactly how many additional guest-detail blocks the Guests step
 // asks for.
 export default function CreateReservationModal({ propertyId, rooms, onCreated, onClose }) {
+  const dispatch = useDispatch()
+
+  // One key per mount of this modal (one booking attempt) — stays the same
+  // across retries of that same attempt (a double-click firing handleSubmit
+  // twice before the first response lands, or fixing a validation error and
+  // resubmitting), so the server can recognize a replay instead of creating
+  // a duplicate reservation. Never regenerated mid-session: this component
+  // unmounts on success/close, so the next booking attempt gets a fresh one.
+  const idempotencyKeyRef = useRef(crypto.randomUUID())
+
   const [currentStep, setCurrentStep] = useState(1)
 
   const [mainGuest, setMainGuest] = useState(() => makeEmptyGuest())
@@ -607,9 +619,34 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
         advancePaid: advancePaid === "" ? 0 : Number(advancePaid),
         taxInclusive,
+        idempotencyKey: idempotencyKeyRef.current,
       }).unwrap()
       onCreated(reservation)
     } catch (err) {
+      // 409 = someone else won the race for one of these rooms/dates between
+      // this modal loading and Create being clicked. The server's response
+      // carries a freshly computed room list — feed it straight into the
+      // cache (no extra round trip) and drop any selected room that's no
+      // longer actually available, instead of just erroring and leaving the
+      // user to resubmit the exact same now-stale selection.
+      if (err.status === 409 && Array.isArray(err.data?.rooms)) {
+        const freshRooms = err.data.rooms
+        dispatch(
+          apiSlice.util.upsertQueryData(
+            "listRoomsForDates",
+            { propertyId, checkInDate: debouncedDates.checkInDate, checkOutDate: debouncedDates.checkOutDate },
+            { rooms: freshRooms }
+          )
+        )
+        const freshRoomById = new Map(freshRooms.map((r) => [String(r._id), r]))
+        setRoomRows((prevRows) =>
+          prevRows.filter((row) => {
+            const fresh = freshRoomById.get(String(row.roomId))
+            return fresh && fresh.housekeepingStatus === "available" && fresh.availableForDates !== false
+          })
+        )
+        setCurrentStep(1)
+      }
       setError(err.message)
     }
   }
