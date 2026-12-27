@@ -34,7 +34,7 @@ import { BOOKING_SOURCE_OPTIONS } from "../lib/reservationOptions"
 // across midnight.
 const TODAY_ISO = toISODate(new Date())
 
-const STEP_LABELS = ["Dates, Rooms & Occupancy", "Main Guest", "Other Guests", "Payment"]
+const STEP_LABELS = ["Dates, Rooms & Occupancy", "Guests", "Payment"]
 
 function emptyFieldErrors() {
   return { mainGuest: {}, source: null, guests: {}, children: {}, rooms: {}, checkInDate: null, checkOutDate: null }
@@ -45,10 +45,10 @@ function emptyFieldErrors() {
 // conflicts are rejected server-side (the authoritative check); this modal
 // doesn't pre-filter rooms by date, it surfaces the server's rejection.
 //
-// Broken into 4 steps (main guest + source, rooms + occupancy, other
-// guests, dates/tax/payment) rather than one long scroll — occupancy
-// (adults/children) entered in Step 1 drives exactly how many additional
-// guest-detail blocks Step 3 asks for.
+// Broken into 3 steps (dates/rooms/occupancy, all guests, payment) rather
+// than one long scroll — occupancy (adults/children) entered in Step 1
+// drives exactly how many additional guest-detail blocks the Guests step
+// asks for.
 export default function CreateReservationModal({ propertyId, rooms, onCreated, onClose }) {
   const [currentStep, setCurrentStep] = useState(1)
 
@@ -62,7 +62,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [adultsCount, setAdultsCount] = useState(1)
   const [childrenCount, setChildrenCount] = useState(0)
 
-  // One optional name/age row per child (Step 3) — nothing shows until the
+  // One optional name/age row per child (the Guests step) — nothing shows until the
   // user clicks "+ Add Child", capped at `childrenCount` (Step 1). If
   // childrenCount drops below the rows already added, trim from the end —
   // no data-loss confirm like adults get, a child's name/age is optional
@@ -463,25 +463,21 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     }
     if (step === 2) {
       const mainGuestErrors = validateGuestFields(mainGuest)
-      setFieldErrors((prev) => ({ ...prev, mainGuest: mainGuestErrors }))
-      return Object.keys(mainGuestErrors).length === 0
-    }
-    if (step === 3) {
       const guestErrors = {}
       for (const row of additionalGuestRows) {
         const rowErrors = validateGuestFields(row, { required: false })
         if (Object.keys(rowErrors).length > 0) guestErrors[row.id] = rowErrors
       }
       const childErrors = computeChildErrors()
-      setFieldErrors((prev) => ({ ...prev, guests: guestErrors, children: childErrors }))
-      return Object.keys(guestErrors).length === 0 && Object.keys(childErrors).length === 0
+      setFieldErrors((prev) => ({ ...prev, mainGuest: mainGuestErrors, guests: guestErrors, children: childErrors }))
+      return Object.keys(mainGuestErrors).length === 0 && Object.keys(guestErrors).length === 0 && Object.keys(childErrors).length === 0
     }
     return true
   }
 
   const handleNext = () => {
     if (!validateStep(currentStep)) return
-    setCurrentStep((s) => Math.min(s + 1, 4))
+    setCurrentStep((s) => Math.min(s + 1, 3))
   }
   const handleBack = () => setCurrentStep((s) => Math.max(s - 1, 1))
 
@@ -510,8 +506,9 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
     })
 
     if (Object.keys(roomErrors).length > 0 || checkInDateError || checkOutDateError || sourceError) return setCurrentStep(1)
-    if (Object.keys(mainGuestErrors).length > 0) return setCurrentStep(2)
-    if (Object.keys(guestErrors).length > 0 || Object.keys(childErrors).length > 0) return setCurrentStep(3)
+    if (Object.keys(mainGuestErrors).length > 0 || Object.keys(guestErrors).length > 0 || Object.keys(childErrors).length > 0) {
+      return setCurrentStep(2)
+    }
 
     // Additional guests are entirely optional — a row left blank (no name)
     // just isn't saved at all, rather than becoming a nameless Guest record.
@@ -574,7 +571,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 Back
               </SecondaryButton>
             )}
-            {currentStep < 4 ? (
+            {currentStep < 3 ? (
               <PrimaryButton type="button" onClick={handleNext} className="!w-auto px-5">
                 Next
               </PrimaryButton>
@@ -728,11 +725,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
               onExtracted={mergeExtractedFieldsForMain}
               isReturningGuest={mainGuestIsReturning}
             />
-          </>
-        )}
 
-        {currentStep === 3 && (
-          <>
             <Field label="Other Guests">
               <div className="flex flex-col gap-3">
                 {additionalGuestRows.map((row, index) => (
@@ -812,7 +805,7 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
           </>
         )}
 
-        {currentStep === 4 && (
+        {currentStep === 3 && (
           <>
             <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
 
