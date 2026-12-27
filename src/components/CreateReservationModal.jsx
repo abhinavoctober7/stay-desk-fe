@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import Drawer from "./Drawer"
-import Modal from "./Modal"
 import WizardSteps from "./WizardSteps"
 import DatePicker from "./DatePicker"
 import Dropdown from "./Dropdown"
@@ -117,7 +116,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   // toggles it on (push a row) or off (remove it).
   const nextRoomRowId = useRef(1)
   const [roomRows, setRoomRows] = useState(() => [])
-  const [roomsModalOpen, setRoomsModalOpen] = useState(false)
   const checkInFieldRef = useRef(null)
 
   // Guests 2+ — count kept in sync with `adultsCount` (Step 1). Each row
@@ -617,7 +615,6 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   }
 
   return (
-    <>
     <Drawer
       title="New Booking"
       onClose={onClose}
@@ -752,11 +749,11 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 </div>
               ) : (
                 <>
-                  <SecondaryButton type="button" onClick={() => setRoomsModalOpen(true)} className="!w-auto px-4">
-                    {roomRows.length > 0
-                      ? `${roomRows.length} room${roomRows.length === 1 ? "" : "s"} selected — change`
-                      : "Select rooms"}
-                  </SecondaryButton>
+                  <RoomMultiSelect
+                    rooms={roomsForDates}
+                    selectedRoomIds={roomRows.map((row) => row.roomId)}
+                    onToggle={handleToggleRoom}
+                  />
                   {roomRows.length > 0 && (
                     <div className="mt-3 flex flex-col gap-2">
                       {roomRows.map((row) => {
@@ -1036,26 +1033,5 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
         />
       )}
     </Drawer>
-
-    {roomsModalOpen && (
-      <Modal
-        title="Select Rooms"
-        onClose={() => setRoomsModalOpen(false)}
-        footer={
-          <div className="flex justify-end">
-            <PrimaryButton type="button" onClick={() => setRoomsModalOpen(false)} className="!w-auto px-5">
-              Done
-            </PrimaryButton>
-          </div>
-        }
-      >
-        <RoomMultiSelect
-          rooms={roomsForDates}
-          selectedRoomIds={roomRows.map((row) => row.roomId)}
-          onToggle={handleToggleRoom}
-        />
-      </Modal>
-    )}
-    </>
   )
 }

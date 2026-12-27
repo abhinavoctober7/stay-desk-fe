@@ -22,7 +22,7 @@ export default function RoomMultiSelect({ rooms, selectedRoomIds, onToggle }) {
       {rooms.length === 0 ? (
         <p className="px-3 py-4 text-center text-sm text-muted">No rooms.</p>
       ) : (
-        <div className="grid max-h-80 grid-cols-4 gap-2 overflow-y-auto rounded-md border border-border p-2 sm:grid-cols-5">
+        <div className="grid max-h-64 grid-cols-5 gap-1.5 overflow-y-auto rounded-md border border-border p-1.5 sm:grid-cols-7">
           {rooms.map((room) => {
             const isSelected = selectedRoomIds.includes(room._id)
             const bookedForDates = room.availableForDates === false
@@ -37,25 +37,25 @@ export default function RoomMultiSelect({ rooms, selectedRoomIds, onToggle }) {
                 disabled={!clickable}
                 onClick={() => onToggle(room._id)}
                 title={bookedForDates && !isSelected ? "Already booked for the selected dates" : undefined}
-                className={`relative flex flex-col items-center gap-1 rounded-md border p-2 text-center transition ${
+                className={`relative flex flex-col items-center gap-0.5 rounded-md border p-1.5 text-center transition ${
                   ROOM_CARD_TONES[room.housekeepingStatus] ?? "border-border bg-surface-2"
                 } ${isSelected ? "ring-2 ring-accent" : ""} ${
                   clickable ? "cursor-pointer hover:border-accent" : "cursor-not-allowed opacity-40"
                 }`}
               >
                 {isSelected && (
-                  <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-white">
-                    <CheckIcon className="h-2.5 w-2.5" />
+                  <span className="absolute right-0.5 top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent text-white">
+                    <CheckIcon className="h-2 w-2" />
                   </span>
                 )}
-                <span className="truncate text-sm font-semibold text-foreground">{room.roomNumber}</span>
-                <span className="w-full truncate text-[10px] text-tertiary">{room.roomTypeId?.name ?? "Unknown"}</span>
+                <span className="truncate text-xs font-semibold text-foreground">{room.roomNumber}</span>
+                <span className="w-full truncate text-[9px] text-tertiary">{room.roomTypeId?.name ?? "Unknown"}</span>
                 {bookedForDates ? (
-                  <span className="inline-flex rounded-md bg-danger/15 px-2 py-0.5 text-[11px] font-medium text-danger">
+                  <span className="inline-flex rounded-md bg-danger/15 px-1.5 py-0.5 text-[10px] font-medium text-danger">
                     Booked
                   </span>
                 ) : (
-                  <StatusBadge status={room.housekeepingStatus} />
+                  <StatusBadge status={room.housekeepingStatus} className="!px-1.5 !py-0.5 !text-[10px]" />
                 )}
               </button>
             )
