@@ -131,15 +131,40 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
   const [createGuest] = useCreateGuestMutation()
   const [triggerFindGuestByAadhaar] = useLazyFindGuestByAadhaarQuery()
 
+  // Debounces the dates that actually drive the availability query — picking
+  // check-in then immediately adjusting check-out (or re-picking either one)
+  // shouldn't fire a request per click. Adults/Children ride along too: a
+  // guest-count change doesn't need a fresh request (capacity is already
+  // known client-side from each room's type), but should still prompt the
+  // same "re-check" pass so the debounce window covers both triggers.
+  const [debouncedDates, setDebouncedDates] = useState({ checkInDate: "", checkOutDate: "" })
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedDates({ checkInDate, checkOutDate }), 400)
+    return () => clearTimeout(timer)
+  }, [checkInDate, checkOutDate, adultsCount, childrenCount])
+
   // Once both dates are picked (Step 1), re-fetch rooms with
   // `availableForDates` computed server-side for that exact range —
   // housekeepingStatus alone doesn't know about a future booking that
   // overlaps these dates. Falls back to the plain `rooms` prop until then.
-  const { data: roomsForDatesData } = useListRoomsForDatesQuery(
-    { propertyId, checkInDate, checkOutDate },
-    { skip: !checkInDate || !checkOutDate }
+  const { data: roomsForDatesData, isFetching: loadingRoomsForDates } = useListRoomsForDatesQuery(
+    { propertyId, checkInDate: debouncedDates.checkInDate, checkOutDate: debouncedDates.checkOutDate },
+    { skip: !debouncedDates.checkInDate || !debouncedDates.checkOutDate }
   )
   const roomsForDates = checkInDate && checkOutDate ? (roomsForDatesData?.rooms ?? rooms) : rooms
+
+  // Rooms the picker would actually let someone select right now — same
+  // "available" criteria RoomPickerPopover itself uses (housekeeping status
+  // + no date conflict), so the pill below the date fields never disagrees
+  // with what the picker shows.
+  const availableRoomCount = roomsForDates.filter(
+    (room) => room.housekeepingStatus === "available" && room.availableForDates !== false
+  ).length
+  // True while the debounce timer is still pending (dates just changed) or
+  // the request itself is in flight — covers the gap where `roomsForDates`
+  // would otherwise still be the stale pre-debounce data.
+  const checkingAvailability =
+    checkInDate !== debouncedDates.checkInDate || checkOutDate !== debouncedDates.checkOutDate || loadingRoomsForDates
 
   const updateMainGuest = (patch) => {
     setMainGuest((g) => ({ ...g, ...patch }))
@@ -631,6 +656,24 @@ export default function CreateReservationModal({ propertyId, rooms, onCreated, o
                 />
               </Field>
             </div>
+
+            {checkInDate && checkOutDate && (
+              <div
+                className={`rounded-md border px-3.5 py-2.5 text-sm ${
+                  checkingAvailability
+                    ? "border-border bg-nav-surface text-muted"
+                    : availableRoomCount > 0
+                      ? "border-success/30 bg-success/10 text-success"
+                      : "border-danger/30 bg-danger/10 text-danger"
+                }`}
+              >
+                {checkingAvailability
+                  ? "Checking availability…"
+                  : availableRoomCount > 0
+                    ? `${availableRoomCount} room${availableRoomCount === 1 ? "" : "s"} available for these dates.`
+                    : "No rooms available for these dates — try different dates or split your stay across multiple rooms."}
+              </div>
+            )}
 
             <Field label="Rooms" required>
               {!checkInDate || !checkOutDate ? (
