@@ -165,7 +165,7 @@ export default function Reservations() {
                 meta={`${group.length} arrival${group.length !== 1 ? "s" : ""}`}
                 className="mb-3"
               />
-              <div className="flex flex-col gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
                 {group.map((reservation) => (
                   <ReservationRow
                     key={reservation._id}
