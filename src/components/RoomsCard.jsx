@@ -20,7 +20,7 @@ const ALL_FLOORS = { value: "", label: "All Floors" }
 // that's the Room Status module (PRD.md §4.2), not Property Settings.
 // Same card design as RoomTypesCard: adding opens AddRoomModal rather than
 // an inline form; the eye icon opens EditRoomModal to edit an existing one.
-export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
+export default function RoomsCard({ propertyId, rooms, roomTypes, loading, footer }) {
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingRoom, setEditingRoom] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
@@ -54,6 +54,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
     return (
       <Card title="Rooms">
         <p className="text-sm text-muted">Add a room type above before adding rooms.</p>
+        {footer && <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
       </Card>
     )
   }
@@ -82,46 +83,53 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading }) {
         ) : filteredRooms.length === 0 ? (
           <p className="text-sm text-muted">No rooms match your search.</p>
         ) : (
-          <div className="grid max-h-[480px] grid-cols-2 gap-3 overflow-y-auto pr-1 lg:grid-cols-4">
-            {filteredRooms.map((room) => (
-              <div
-                key={room._id}
-                className="flex flex-col justify-center gap-3 rounded-md border border-border bg-nav-surface px-3 py-3.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-sm font-semibold text-foreground">{room.roomNumber}</p>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setEditingRoom(room)}
-                      aria-label="View / edit room"
-                      className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
-                    >
-                      <EyeIcon className="h-4 w-4" />
-                    </button>
-                    <DeleteIconButton
-                      label="Remove room"
-                      loading={deletingId === room._id}
-                      onClick={() => setPendingDelete(room)}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate rounded-md border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-medium text-foreground">
-                    {room.roomTypeId?.name ?? "Unknown type"}
-                  </span>
-                  {room.floor && (
-                    <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-xs font-medium text-tertiary">
-                      Floor {room.floor}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="max-h-[480px] overflow-y-auto overflow-x-auto rounded-md border border-border">
+            <table className="w-full min-w-[480px] border-collapse text-sm">
+              <thead className="sticky top-0 bg-nav-surface">
+                <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted">
+                  <th className="px-3 py-2.5">Room</th>
+                  <th className="px-3 py-2.5">Room Type</th>
+                  <th className="px-3 py-2.5">Floor</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRooms.map((room) => (
+                  <tr key={room._id} className="border-b border-border last:border-0 transition-colors hover:bg-white/[0.03]">
+                    <td className="px-3 py-2.5 font-semibold text-foreground">{room.roomNumber}</td>
+                    <td className="px-3 py-2.5">
+                      <span className="truncate rounded-md border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                        {room.roomTypeId?.name ?? "Unknown type"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-tertiary">{room.floor ? `Floor ${room.floor}` : "—"}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingRoom(room)}
+                          aria-label="View / edit room"
+                          className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+                        >
+                          <EyeIcon className="h-4 w-4" />
+                        </button>
+                        <DeleteIconButton
+                          label="Remove room"
+                          loading={deletingId === room._id}
+                          onClick={() => setPendingDelete(room)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
         <DashedAddButton onClick={() => setShowAddModal(true)}>+ Add Room</DashedAddButton>
+
+        {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
       </div>
 
       {showAddModal && (

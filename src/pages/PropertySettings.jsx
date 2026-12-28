@@ -215,6 +215,27 @@ export default function PropertySettings() {
     sections: propertySettingsFormConfig.sections.filter((s) => STEP_SECTION_TITLES[step].includes(s.title)),
   }
 
+  // Room Types/Rooms render their own Card, so the Back/Save & Continue
+  // pair lives inside that card's own footer instead of floating below it
+  // as a separate page-level bar — only the Form-based steps (Property
+  // Details, Invoicing) still get the page-level one.
+  const stepNavButtons = (
+    <>
+      <SecondaryButton
+        type="button"
+        onClick={() => setStep((s) => Math.max(0, s - 1))}
+        disabled={step === 0}
+        className="!w-auto shrink-0 px-5"
+      >
+        Back
+      </SecondaryButton>
+
+      <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-6">
+        {step < STEPS.length - 1 ? "Save & Continue" : "Save Changes"}
+      </PrimaryButton>
+    </>
+  )
+
   return (
     <div className="flex h-full flex-col">
       <Stepper steps={STEPS} currentStep={step} />
@@ -225,28 +246,27 @@ export default function PropertySettings() {
         )}
 
         {step === 1 && (
-          <RoomTypesCard propertyId={selectedId} roomTypes={roomTypes} rooms={rooms} loading={loadingRoomTypes || loadingRooms} />
+          <RoomTypesCard
+            propertyId={selectedId}
+            roomTypes={roomTypes}
+            rooms={rooms}
+            loading={loadingRoomTypes || loadingRooms}
+            footer={stepNavButtons}
+          />
         )}
 
         {step === 2 && (
-          <RoomsCard propertyId={selectedId} rooms={rooms} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
+          <RoomsCard
+            propertyId={selectedId}
+            rooms={rooms}
+            roomTypes={roomTypes}
+            loading={loadingRoomTypes || loadingRooms}
+            footer={stepNavButtons}
+          />
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 pt-4">
-        <SecondaryButton
-          type="button"
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
-          disabled={step === 0}
-          className="!w-auto shrink-0 px-5"
-        >
-          Back
-        </SecondaryButton>
-
-        <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-6">
-          {step < STEPS.length - 1 ? "Save & Continue" : "Save Changes"}
-        </PrimaryButton>
-      </div>
+      {step !== 1 && step !== 2 && <div className="flex items-center justify-between gap-3 pt-4">{stepNavButtons}</div>}
     </div>
   )
 }

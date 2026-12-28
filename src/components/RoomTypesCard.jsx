@@ -15,7 +15,7 @@ import { useDeleteRoomTypeMutation } from "../store/apiSlice"
 // collection, not a field embedded in the Property document. Adding opens
 // AddRoomTypeModal rather than an inline form; the eye icon opens
 // EditRoomTypeModal to edit an existing one.
-export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loading }) {
+export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loading, footer }) {
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingRoomType, setEditingRoomType] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
@@ -88,6 +88,8 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
         )}
 
         <DashedAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</DashedAddButton>
+
+        {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
       </div>
 
       {showAddModal && <AddRoomTypeModal propertyId={propertyId} onClose={() => setShowAddModal(false)} />}
