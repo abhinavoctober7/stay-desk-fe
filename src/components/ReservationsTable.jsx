@@ -1,3 +1,4 @@
+import DataTable from "./DataTable"
 import StatusBadge from "./StatusBadge"
 import EditIconButton from "./EditIconButton"
 import ViewIconButton from "./ViewIconButton"
@@ -9,74 +10,82 @@ import { formatDisplayDate, nightsBetween } from "../lib/date"
 // status tab; sorting/grouping by date is left to the column itself rather
 // than a separate heading per day.
 export default function ReservationsTable({ reservations, onRowClick, onEdit, onView }) {
-  return (
-    <div className="max-h-[560px] overflow-y-auto overflow-x-auto rounded-lg border border-border">
-      <table className="w-full min-w-[820px] border-collapse text-sm">
-        <thead className="sticky top-0 z-10">
-          <tr className="border-b border-border bg-nav-surface text-left text-xs font-medium uppercase tracking-wide text-muted">
-            <th className="px-4 py-2.5">Guest</th>
-            <th className="px-4 py-2.5">Room</th>
-            <th className="px-4 py-2.5">Dates</th>
-            <th className="px-4 py-2.5 text-right">Total</th>
-            <th className="px-4 py-2.5 text-right">Due</th>
-            <th className="px-4 py-2.5">Status</th>
-            <th className="px-4 py-2.5 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {reservations.map((reservation) => {
-            const roomTypeCounts = new Map()
-            for (const room of reservation.rooms) {
-              const name = room.roomTypeId?.name ?? "Room"
-              roomTypeCounts.set(name, (roomTypeCounts.get(name) ?? 0) + 1)
-            }
-            const roomLabel = [...roomTypeCounts.entries()]
-              .map(([name, count]) => (count > 1 ? `${name} ×${count}` : name))
-              .join(", ")
-            const checkIn = reservation.checkInDate?.slice(0, 10)
-            const checkOut = reservation.checkOutDate?.slice(0, 10)
-            const nights = nightsBetween(checkIn, checkOut)
-            const hasDue = reservation.balanceDue > 0 && reservation.status !== "cancelled"
+  const columns = [
+    {
+      key: "guest",
+      label: "Guest",
+      render: (r) => (
+        <>
+          <p className="font-medium text-foreground">{r.guestId?.name ?? "Unknown guest"}</p>
+          <p className="font-mono text-[11px] text-muted">{r.reservationCode}</p>
+        </>
+      ),
+    },
+    {
+      key: "room",
+      label: "Room",
+      className: "text-tertiary",
+      render: (r) => {
+        const roomTypeCounts = new Map()
+        for (const room of r.rooms) {
+          const name = room.roomTypeId?.name ?? "Room"
+          roomTypeCounts.set(name, (roomTypeCounts.get(name) ?? 0) + 1)
+        }
+        const roomLabel = [...roomTypeCounts.entries()]
+          .map(([name, count]) => (count > 1 ? `${name} ×${count}` : name))
+          .join(", ")
+        const nights = nightsBetween(r.checkInDate?.slice(0, 10), r.checkOutDate?.slice(0, 10))
+        return (
+          <>
+            {roomLabel}
+            <span className="text-muted"> · {nights} night{nights !== 1 ? "s" : ""}</span>
+          </>
+        )
+      },
+    },
+    {
+      key: "dates",
+      label: "Dates",
+      className: "whitespace-nowrap text-tertiary",
+      render: (r) => `${formatDisplayDate(r.checkInDate?.slice(0, 10))} → ${formatDisplayDate(r.checkOutDate?.slice(0, 10))}`,
+    },
+    {
+      key: "total",
+      label: "Total",
+      align: "right",
+      className: "font-medium text-foreground",
+      render: (r) => `₹${r.pricing.totalAmount.toLocaleString("en-IN")}`,
+    },
+    {
+      key: "due",
+      label: "Due",
+      align: "right",
+      render: (r) => {
+        const hasDue = r.balanceDue > 0 && r.status !== "cancelled"
+        return <span className={`font-medium ${hasDue ? "text-warning" : "text-muted"}`}>{hasDue ? `₹${r.balanceDue.toLocaleString("en-IN")}` : "—"}</span>
+      },
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (r) => <StatusBadge status={r.status} />,
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "right",
+      render: (r) => (
+        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {onEdit && r.status === "confirmed" && (
+            <EditIconButton label="Edit booking" title="Edit booking" onClick={() => onEdit(r)} />
+          )}
+          {onView && <ViewIconButton label="View booking" title="View booking" onClick={() => onView(r)} />}
+        </div>
+      ),
+    },
+  ]
 
-            return (
-              <tr
-                key={reservation._id}
-                onClick={() => onRowClick(reservation)}
-                className="cursor-pointer border-b border-border last:border-0 transition-colors hover:bg-white/[0.03]"
-              >
-                <td className="px-4 py-3">
-                  <p className="font-medium text-foreground">{reservation.guestId?.name ?? "Unknown guest"}</p>
-                  <p className="font-mono text-[11px] text-muted">{reservation.reservationCode}</p>
-                </td>
-                <td className="px-4 py-3 text-tertiary">
-                  {roomLabel}
-                  <span className="text-muted"> · {nights} night{nights !== 1 ? "s" : ""}</span>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-tertiary">
-                  {formatDisplayDate(checkIn)} → {formatDisplayDate(checkOut)}
-                </td>
-                <td className="px-4 py-3 text-right font-medium text-foreground">
-                  ₹{reservation.pricing.totalAmount.toLocaleString("en-IN")}
-                </td>
-                <td className={`px-4 py-3 text-right font-medium ${hasDue ? "text-warning" : "text-muted"}`}>
-                  {hasDue ? `₹${reservation.balanceDue.toLocaleString("en-IN")}` : "—"}
-                </td>
-                <td className="px-4 py-3">
-                  <StatusBadge status={reservation.status} />
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    {onEdit && reservation.status === "confirmed" && (
-                      <EditIconButton label="Edit booking" title="Edit booking" onClick={() => onEdit(reservation)} />
-                    )}
-                    {onView && <ViewIconButton label="View booking" title="View booking" onClick={() => onView(reservation)} />}
-                  </div>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+  return (
+    <DataTable columns={columns} rows={reservations} rowKey={(r) => r._id} onRowClick={onRowClick} maxHeight={560} minWidth={820} />
   )
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import Card from "./Card"
+import DataTable from "./DataTable"
 import DeleteIconButton from "./DeleteIconButton"
 import CardAddButton from "./CardAddButton"
 import ConfirmDialog from "./ConfirmDialog"
@@ -93,48 +94,47 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
         ) : filteredRooms.length === 0 ? (
           <p className="text-sm text-muted">No rooms match your search.</p>
         ) : (
-          <div className="max-h-[480px] overflow-y-auto overflow-x-auto rounded-md border border-border">
-            <table className="w-full min-w-[480px] border-collapse text-sm">
-              <thead className="sticky top-0 bg-nav-surface">
-                <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted">
-                  <th className="px-3 py-2.5">Room</th>
-                  <th className="px-3 py-2.5">Room Type</th>
-                  <th className="px-3 py-2.5">Floor</th>
-                  <th className="px-3 py-2.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRooms.map((room) => (
-                  <tr key={room._id} className="border-b border-border last:border-0 transition-colors hover:bg-white/[0.03]">
-                    <td className="px-3 py-2.5 font-semibold text-foreground">{room.roomNumber}</td>
-                    <td className="px-3 py-2.5">
-                      <span className="truncate rounded-md border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-medium text-foreground">
-                        {room.roomTypeId?.name ?? "Unknown type"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-tertiary">{room.floor ? `Floor ${room.floor}` : "—"}</td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex items-center justify-end gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setEditingRoom(room)}
-                          aria-label="View / edit room"
-                          className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
-                        >
-                          <EyeIcon className="h-4 w-4" />
-                        </button>
-                        <DeleteIconButton
-                          label="Remove room"
-                          loading={deletingId === room._id}
-                          onClick={() => setPendingDelete(room)}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            maxHeight={480}
+            rows={filteredRooms}
+            rowKey={(room) => room._id}
+            columns={[
+              { key: "room", label: "Room", className: "font-semibold text-foreground", render: (room) => room.roomNumber },
+              {
+                key: "type",
+                label: "Room Type",
+                render: (room) => (
+                  <span className="truncate rounded-md border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                    {room.roomTypeId?.name ?? "Unknown type"}
+                  </span>
+                ),
+              },
+              {
+                key: "floor",
+                label: "Floor",
+                className: "text-tertiary",
+                render: (room) => (room.floor ? `Floor ${room.floor}` : "—"),
+              },
+              {
+                key: "actions",
+                label: "Actions",
+                align: "right",
+                render: (room) => (
+                  <div className="flex items-center justify-end gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingRoom(room)}
+                      aria-label="View / edit room"
+                      className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+                    >
+                      <EyeIcon className="h-4 w-4" />
+                    </button>
+                    <DeleteIconButton label="Remove room" loading={deletingId === room._id} onClick={() => setPendingDelete(room)} />
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}

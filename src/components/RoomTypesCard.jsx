@@ -1,5 +1,6 @@
 import { useState } from "react"
 import Card from "./Card"
+import DataTable from "./DataTable"
 import DeleteIconButton from "./DeleteIconButton"
 import CardAddButton from "./CardAddButton"
 import ConfirmDialog from "./ConfirmDialog"
@@ -36,67 +37,82 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
         ) : roomTypes.length === 0 ? (
           <p className="text-sm text-muted">No room types yet — add one above.</p>
         ) : (
-          <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full min-w-[640px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border bg-nav-surface text-left text-xs font-medium uppercase tracking-wide text-muted">
-                  <th className="px-3 py-2.5">Room Type</th>
-                  <th className="px-3 py-2.5">Price / Occupancy</th>
-                  <th className="px-3 py-2.5">Amenities</th>
-                  <th className="px-3 py-2.5 text-right">Rooms</th>
-                  <th className="px-3 py-2.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {roomTypes.map((roomType) => (
-                  <tr key={roomType._id} className="border-b border-border last:border-0 transition-colors hover:bg-white/[0.03]">
-                    <td className="px-3 py-2.5 font-semibold text-foreground">{roomType.name}</td>
-                    <td className="px-3 py-2.5 text-tertiary">
-                      {roomType.basePrice != null ? `₹${roomType.basePrice}` : "No price set"}
-                      {roomType.maxOccupancy != null ? ` · Up to ${roomType.maxOccupancy} guests` : ""}
-                      {roomType.maxChildOccupancy != null
-                        ? ` + ${roomType.maxChildOccupancy} ${roomType.maxChildOccupancy === 1 ? "child" : "children"}`
-                        : ""}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {roomType.amenities?.length > 0 ? (
-                          roomType.amenities.map((amenity) => (
-                            <span
-                              key={amenity}
-                              className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-tertiary"
-                            >
-                              {amenity}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-tertiary">—</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-bold text-accent">{roomCountByTypeId[roomType._id] ?? 0}</td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setEditingRoomType(roomType)}
-                          aria-label="View / edit room type"
-                          className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+          <DataTable
+            minWidth={640}
+            rows={roomTypes}
+            rowKey={(roomType) => roomType._id}
+            columns={[
+              {
+                key: "name",
+                label: "Room Type",
+                className: "font-semibold text-foreground",
+                render: (roomType) => roomType.name,
+              },
+              {
+                key: "price",
+                label: "Price / Occupancy",
+                className: "text-tertiary",
+                render: (roomType) => (
+                  <>
+                    {roomType.basePrice != null ? `₹${roomType.basePrice}` : "No price set"}
+                    {roomType.maxOccupancy != null ? ` · Up to ${roomType.maxOccupancy} guests` : ""}
+                    {roomType.maxChildOccupancy != null
+                      ? ` + ${roomType.maxChildOccupancy} ${roomType.maxChildOccupancy === 1 ? "child" : "children"}`
+                      : ""}
+                  </>
+                ),
+              },
+              {
+                key: "amenities",
+                label: "Amenities",
+                render: (roomType) => (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {roomType.amenities?.length > 0 ? (
+                      roomType.amenities.map((amenity) => (
+                        <span
+                          key={amenity}
+                          className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-tertiary"
                         >
-                          <EyeIcon className="h-4 w-4" />
-                        </button>
-                        <DeleteIconButton
-                          label="Remove room type"
-                          loading={deletingId === roomType._id}
-                          onClick={() => setPendingDelete(roomType)}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                          {amenity}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-tertiary">—</span>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: "rooms",
+                label: "Rooms",
+                align: "right",
+                className: "font-bold text-accent",
+                render: (roomType) => roomCountByTypeId[roomType._id] ?? 0,
+              },
+              {
+                key: "actions",
+                label: "Actions",
+                align: "right",
+                render: (roomType) => (
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingRoomType(roomType)}
+                      aria-label="View / edit room type"
+                      className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+                    >
+                      <EyeIcon className="h-4 w-4" />
+                    </button>
+                    <DeleteIconButton
+                      label="Remove room type"
+                      loading={deletingId === roomType._id}
+                      onClick={() => setPendingDelete(roomType)}
+                    />
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
