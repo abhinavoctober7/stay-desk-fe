@@ -112,7 +112,6 @@ export default function Reservations() {
       <Card
         title={
           <div className="flex items-center gap-3">
-            <span>Bookings</span>
             <div className="w-64 font-normal">
               <TextInput
                 className="h-10"
