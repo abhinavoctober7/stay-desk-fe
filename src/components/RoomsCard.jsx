@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Card from "./Card"
 import DataTable from "./DataTable"
+import Pagination from "./Pagination"
 import DeleteIconButton from "./DeleteIconButton"
 import CardAddButton from "./CardAddButton"
 import ConfirmDialog from "./ConfirmDialog"
@@ -15,6 +16,13 @@ import { useDeleteRoomMutation } from "../store/apiSlice"
 const ALL_ROOM_TYPES = { value: "", label: "All Room Types" }
 const ALL_FLOORS = { value: "", label: "All Floors" }
 
+// Client-side pagination — `rooms` is already fetched in full (it doubles
+// as data for other things: the room-type dropdown, occupancy calcs
+// elsewhere), and a property's room count is small enough that slicing the
+// already-fetched array locally is simpler than a dedicated paginated
+// fetch, with the same Previous/Next UX either way.
+const ROOMS_PAGE_SIZE = 10
+
 // Property Settings §6 "Room & room-type management" (PRD.md §4.8,
 // SCHEMA.md §8 `rooms`). Requires at least one room type to exist first
 // (rooms reference a room type). Housekeeping status isn't editable here —
@@ -28,6 +36,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
   const [search, setSearch] = useState("")
   const [filterRoomTypeId, setFilterRoomTypeId] = useState("")
   const [filterFloor, setFilterFloor] = useState("")
+  const [page, setPage] = useState(1)
   const { deletingId, handleDelete } = useCrudList()
   const [deleteRoom] = useDeleteRoomMutation()
 
@@ -50,6 +59,15 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
       return true
     })
   }, [rooms, search, filterRoomTypeId, filterFloor])
+
+  // A new search/filter can easily land past the end of a smaller result
+  // set — same "tab/search change resets the page" rule as Bookings.
+  useEffect(() => {
+    setPage(1)
+  }, [search, filterRoomTypeId, filterFloor])
+
+  const totalPages = Math.max(1, Math.ceil(filteredRooms.length / ROOMS_PAGE_SIZE))
+  const pagedRooms = filteredRooms.slice((page - 1) * ROOMS_PAGE_SIZE, page * ROOMS_PAGE_SIZE)
 
   if (roomTypes.length === 0) {
     return (
@@ -94,9 +112,14 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
         ) : filteredRooms.length === 0 ? (
           <p className="text-sm text-muted">No rooms match your search.</p>
         ) : (
+          <>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
           <DataTable
-            maxHeight={480}
-            rows={filteredRooms}
+            rows={pagedRooms}
             rowKey={(room) => room._id}
             columns={[
               { key: "room", label: "Room", className: "font-semibold text-foreground", render: (room) => room.roomNumber },
@@ -135,6 +158,7 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
               },
             ]}
           />
+          </>
         )}
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}

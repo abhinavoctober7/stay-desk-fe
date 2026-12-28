@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import Card from "../components/Card"
 import CardAddButton from "../components/CardAddButton"
+import Pagination from "../components/Pagination"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
 import ReservationsTable from "../components/ReservationsTable"
@@ -9,6 +10,11 @@ import ReservationDetailModal from "../components/ReservationDetailModal"
 import Skeleton from "../components/Skeleton"
 import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
+
+// Rows per backend page — same contract on every paginated list endpoint
+// (?page=1&limit=100-style), chosen per list based on how dense its rows
+// are. Bookings rows are tall, so a smaller page reads better on one screen.
+const PAGE_SIZE = 20
 
 // Status tabs rather than a dropdown filter — mirrors how front-desk staff
 // actually think about a booking list ("who's arriving", "who's in-house",
@@ -51,35 +57,43 @@ export default function Reservations() {
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
   const [search, setSearch] = useState("")
   const [activeTab, setActiveTab] = useState("upcoming")
+  const [page, setPage] = useState(1)
 
   const [showCreate, setShowCreate] = useState(false)
   const [selectedReservation, setSelectedReservation] = useState(null)
   const [editingReservation, setEditingReservation] = useState(null)
   const [viewingReservation, setViewingReservation] = useState(null)
 
-  // Status filtering happens client-side (below) so every tab's count can be
-  // shown at once — the server only needs to apply the search term.
+  // Changing tab or search invalidates whatever page you were on — e.g.
+  // page 3 of "All" is probably out of range for "Checked In".
+  useEffect(() => {
+    setPage(1)
+  }, [activeTab, search])
+
+  const activeStatuses = STATUS_TABS.find((tab) => tab.key === activeTab)?.statuses ?? []
+
+  // True backend pagination — the server only ever sends this one page's
+  // worth of rows (?page=1&limit=20), re-fetched on every tab/search/page
+  // change. `statusCounts` comes back from the same request (computed over
+  // every status at once, server-side) so every tab's badge count is
+  // accurate without fetching all of them.
   const {
     data: reservationsData,
     isLoading: loadingReservations,
     isError: reservationsFetchFailed,
-  } = useListReservationsQuery({ propertyId: selectedId, search }, { skip: !selectedId })
+  } = useListReservationsQuery(
+    { propertyId: selectedId, status: activeStatuses.join(","), search, page, limit: PAGE_SIZE },
+    { skip: !selectedId }
+  )
   const { data: roomsData, isLoading: loadingRooms } = useListRoomsQuery(selectedId, { skip: !selectedId })
   const reservations = reservationsData?.reservations ?? []
   const rooms = roomsData?.rooms ?? []
   const loading = loadingReservations || loadingRooms
   const error = reservationsFetchFailed ? "Couldn't load bookings." : ""
 
-  const tabCounts = useMemo(() => {
-    const counts = {}
-    for (const tab of STATUS_TABS) counts[tab.key] = reservations.filter((r) => tab.statuses.includes(r.status)).length
-    return counts
-  }, [reservations])
-
-  const activeStatuses = STATUS_TABS.find((tab) => tab.key === activeTab)?.statuses ?? []
-  const visibleReservations = useMemo(
-    () => reservations.filter((r) => activeStatuses.includes(r.status)),
-    [reservations, activeStatuses]
+  const statusCounts = reservationsData?.statusCounts ?? {}
+  const tabCounts = Object.fromEntries(
+    STATUS_TABS.map((tab) => [tab.key, tab.statuses.reduce((sum, s) => sum + (statusCounts[s] ?? 0), 0)])
   )
 
   if (propertiesLoading || loading) return <ReservationsSkeleton />
@@ -140,15 +154,22 @@ export default function Reservations() {
       >
         {rooms.length === 0 ? (
           <p className="text-sm text-muted">Add rooms in Property Settings before creating bookings.</p>
-        ) : visibleReservations.length === 0 ? (
+        ) : reservations.length === 0 ? (
           <p className="text-sm text-muted">No bookings match these filters.</p>
         ) : (
-          <ReservationsTable
-            reservations={visibleReservations}
-            onRowClick={setSelectedReservation}
-            onEdit={setEditingReservation}
-            onView={setViewingReservation}
-          />
+          <div className="flex flex-col gap-3">
+            <Pagination
+              page={reservationsData.page}
+              totalPages={reservationsData.totalPages}
+              onPageChange={setPage}
+            />
+            <ReservationsTable
+              reservations={reservations}
+              onRowClick={setSelectedReservation}
+              onEdit={setEditingReservation}
+              onView={setViewingReservation}
+            />
+          </div>
         )}
       </Card>
 

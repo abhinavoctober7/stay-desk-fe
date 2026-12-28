@@ -197,9 +197,9 @@ export const apiSlice = createApi({
 
     // ───────────────────────── Reservations ─────────────────────────
     listReservations: builder.query({
-      query: ({ propertyId, status, search, from, to }) => ({
+      query: ({ propertyId, status, search, from, to, page, limit }) => ({
         url: "/api/reservations",
-        params: { propertyId, status: status || undefined, search: search || undefined, from, to },
+        params: { propertyId, status: status || undefined, search: search || undefined, from, to, page, limit },
       }),
       providesTags: (result) =>
         result?.reservations

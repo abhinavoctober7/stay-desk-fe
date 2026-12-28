@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Card from "./Card"
 import DataTable from "./DataTable"
+import Pagination from "./Pagination"
 import DeleteIconButton from "./DeleteIconButton"
 import CardAddButton from "./CardAddButton"
 import ConfirmDialog from "./ConfirmDialog"
@@ -9,6 +10,11 @@ import EditRoomTypeModal from "./EditRoomTypeModal"
 import { EyeIcon } from "./icons"
 import { useCrudList } from "../lib/useCrudList"
 import { useDeleteRoomTypeMutation } from "../store/apiSlice"
+
+// Same client-side pagination as RoomsCard, same reasoning — `roomTypes`
+// is already fetched in full (it doubles as RoomsCard's own filter
+// dropdown options), and a property rarely has more than a handful.
+const ROOM_TYPES_PAGE_SIZE = 10
 
 // Property Settings §6 "Room & room-type management" (PRD.md §4.8,
 // SCHEMA.md §7 `room_types`). Each add/delete hits the API immediately —
@@ -20,6 +26,7 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingRoomType, setEditingRoomType] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [page, setPage] = useState(1)
   const { deletingId, handleDelete } = useCrudList()
   const [deleteRoomType] = useDeleteRoomTypeMutation()
 
@@ -29,6 +36,14 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
     return counts
   }, {})
 
+  const totalPages = Math.max(1, Math.ceil(roomTypes.length / ROOM_TYPES_PAGE_SIZE))
+  // Deleting the last room type on a page (or any data change that shrinks
+  // the list) can leave `page` pointing past the end — clamp it back.
+  useEffect(() => {
+    setPage((p) => Math.min(p, totalPages))
+  }, [totalPages])
+  const pagedRoomTypes = roomTypes.slice((page - 1) * ROOM_TYPES_PAGE_SIZE, page * ROOM_TYPES_PAGE_SIZE)
+
   return (
     <Card title="Room Types" actions={<CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</CardAddButton>}>
       <div className="flex flex-col gap-3">
@@ -37,9 +52,15 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
         ) : roomTypes.length === 0 ? (
           <p className="text-sm text-muted">No room types yet — add one above.</p>
         ) : (
+          <>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
           <DataTable
             minWidth={640}
-            rows={roomTypes}
+            rows={pagedRoomTypes}
             rowKey={(roomType) => roomType._id}
             columns={[
               {
@@ -113,6 +134,7 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
               },
             ]}
           />
+          </>
         )}
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
