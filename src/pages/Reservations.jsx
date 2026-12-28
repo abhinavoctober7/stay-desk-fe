@@ -13,8 +13,10 @@ import { useProperty } from "../lib/PropertyContext"
 // Status tabs rather than a dropdown filter — mirrors how front-desk staff
 // actually think about a booking list ("who's arriving", "who's in-house",
 // "what's done"), not a flat status enum. "History" merges checked_out and
-// cancelled since neither needs further action.
+// cancelled since neither needs further action. "All" is every status at
+// once, for when staff just want the full list rather than one slice of it.
 const STATUS_TABS = [
+  { key: "all", label: "All", statuses: ["confirmed", "checked_in", "checked_out", "cancelled"] },
   { key: "upcoming", label: "Upcoming", statuses: ["confirmed"] },
   { key: "checked_in", label: "Checked In", statuses: ["checked_in"] },
   { key: "history", label: "History", statuses: ["checked_out", "cancelled"] },
@@ -24,7 +26,7 @@ function ReservationsSkeleton() {
   return (
     <>
       <div className="mb-4 flex gap-4 border-b border-border">
-        {Array.from({ length: 3 }).map((_, i) => (
+        {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="mb-2 h-5 w-24" />
         ))}
       </div>
@@ -48,7 +50,7 @@ function ReservationsSkeleton() {
 export default function Reservations() {
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
   const [search, setSearch] = useState("")
-  const [activeTab, setActiveTab] = useState(STATUS_TABS[0].key)
+  const [activeTab, setActiveTab] = useState("upcoming")
 
   const [showCreate, setShowCreate] = useState(false)
   const [selectedReservation, setSelectedReservation] = useState(null)
@@ -128,9 +130,11 @@ export default function Reservations() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
-              + New Booking
-            </CardAddButton>
+            {activeTab === "all" && (
+              <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
+                + New Booking
+              </CardAddButton>
+            )}
           </div>
         }
       >
