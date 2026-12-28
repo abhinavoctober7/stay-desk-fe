@@ -3,6 +3,7 @@ import Card from "../components/Card"
 import CardAddButton from "../components/CardAddButton"
 import Pagination from "../components/Pagination"
 import Dropdown from "../components/Dropdown"
+import DateRangePicker from "../components/DateRangePicker"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
 import ReservationsTable from "../components/ReservationsTable"
@@ -13,9 +14,8 @@ import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 
 // Rows per backend page — same contract on every paginated list endpoint
-// (?page=1&limit=100-style), chosen per list based on how dense its rows
-// are. Bookings rows are tall, so a smaller page reads better on one screen.
-const PAGE_SIZE = 20
+// (?page=1&limit=100-style).
+const PAGE_SIZE = 100
 
 // Status filter — front-desk staff think in terms of "who's arriving",
 // "who's in-house", "what's done" rather than a flat status enum. "History"
@@ -52,6 +52,8 @@ export default function Reservations() {
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
   const [search, setSearch] = useState("")
   const [activeTab, setActiveTab] = useState("upcoming")
+  const [fromDate, setFromDate] = useState("")
+  const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
 
   const [showCreate, setShowCreate] = useState(false)
@@ -59,11 +61,12 @@ export default function Reservations() {
   const [editingReservation, setEditingReservation] = useState(null)
   const [viewingReservation, setViewingReservation] = useState(null)
 
-  // Changing tab or search invalidates whatever page you were on — e.g.
-  // page 3 of "All" is probably out of range for "Checked In".
+  // Changing tab/search/date range invalidates whatever page you were on —
+  // e.g. page 3 of "All" is probably out of range once a date filter narrows
+  // the results.
   useEffect(() => {
     setPage(1)
-  }, [activeTab, search])
+  }, [activeTab, search, fromDate, toDate])
 
   const activeStatuses = STATUS_TABS.find((tab) => tab.key === activeTab)?.statuses ?? []
 
@@ -77,7 +80,7 @@ export default function Reservations() {
     isLoading: loadingReservations,
     isError: reservationsFetchFailed,
   } = useListReservationsQuery(
-    { propertyId: selectedId, status: activeStatuses.join(","), search, page, limit: PAGE_SIZE },
+    { propertyId: selectedId, status: activeStatuses.join(","), search, from: fromDate, to: toDate, page, limit: PAGE_SIZE },
     { skip: !selectedId }
   )
   const { data: roomsData, isLoading: loadingRooms } = useListRoomsQuery(selectedId, { skip: !selectedId })
@@ -111,8 +114,8 @@ export default function Reservations() {
 
       <Card
         title={
-          <div className="flex items-center gap-3">
-            <div className="w-64 font-normal">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-56 font-normal">
               <TextInput
                 className="h-10"
                 placeholder="Search bookings…"
@@ -120,11 +123,21 @@ export default function Reservations() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <div className="w-44 shrink-0 font-normal">
+            <div className="w-40 shrink-0 font-normal">
               <Dropdown
                 value={activeTab}
                 onChange={setActiveTab}
                 options={STATUS_TABS.map((tab) => ({ value: tab.key, label: `${tab.label} (${tabCounts[tab.key] ?? 0})` }))}
+              />
+            </div>
+            <div className="w-72 shrink-0 font-normal">
+              <DateRangePicker
+                from={fromDate}
+                to={toDate}
+                onChange={({ from, to }) => {
+                  setFromDate(from)
+                  setToDate(to)
+                }}
               />
             </div>
           </div>
@@ -132,11 +145,9 @@ export default function Reservations() {
         actions={
           <div className="flex items-center gap-3">
             <Pagination page={reservationsData.page} totalPages={reservationsData.totalPages} onPageChange={setPage} />
-            {activeTab === "all" && (
-              <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
-                + New Booking
-              </CardAddButton>
-            )}
+            <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
+              + New Booking
+            </CardAddButton>
           </div>
         }
       >

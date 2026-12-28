@@ -81,6 +81,21 @@ export const apiSlice = createApi({
           ? [...result.roomTypes.map((rt) => ({ type: "RoomType", id: rt._id })), { type: "RoomType", id: "LIST" }]
           : [{ type: "RoomType", id: "LIST" }],
     }),
+    // Same /api/room-types route as listRoomTypes, but a distinct cache
+    // entry keyed on page/limit/search too — RoomTypesCard's own backend-
+    // paginated table, kept separate from listRoomTypes' plain
+    // propertyId-only cache (PropertySettings' full fetch for RoomsCard's
+    // dropdown options and per-type room counts).
+    listRoomTypesPaged: builder.query({
+      query: ({ propertyId, page, limit, search }) => ({
+        url: "/api/room-types",
+        params: { propertyId, page, limit, search: search || undefined },
+      }),
+      providesTags: (result) =>
+        result?.roomTypes
+          ? [...result.roomTypes.map((rt) => ({ type: "RoomType", id: rt._id })), { type: "RoomType", id: "LIST" }]
+          : [{ type: "RoomType", id: "LIST" }],
+    }),
     createRoomType: builder.mutation({
       query: (body) => ({ url: "/api/room-types", method: "POST", body }),
       invalidatesTags: [{ type: "RoomType", id: "LIST" }],
@@ -114,6 +129,19 @@ export const apiSlice = createApi({
       query: ({ propertyId, checkInDate, checkOutDate, excludeReservationId }) => ({
         url: "/api/rooms",
         params: { propertyId, checkInDate, checkOutDate, excludeReservationId },
+      }),
+      providesTags: (result) =>
+        result?.rooms
+          ? [...result.rooms.map((r) => ({ type: "Room", id: r._id })), { type: "Room", id: "LIST" }]
+          : [{ type: "Room", id: "LIST" }],
+    }),
+    // RoomsCard's own backend-paginated table — same opt-in-via-`page`
+    // contract as Bookings, kept as a distinct cache entry from listRooms'
+    // plain propertyId-only fetch (used elsewhere for the full room list).
+    listRoomsPaged: builder.query({
+      query: ({ propertyId, page, limit, search, roomTypeId, floor }) => ({
+        url: "/api/rooms",
+        params: { propertyId, page, limit, search: search || undefined, roomTypeId: roomTypeId || undefined, floor: floor || undefined },
       }),
       providesTags: (result) =>
         result?.rooms
@@ -286,11 +314,13 @@ export const {
   useCreatePropertyMutation,
   useUpdatePropertyMutation,
   useListRoomTypesQuery,
+  useListRoomTypesPagedQuery,
   useCreateRoomTypeMutation,
   useUpdateRoomTypeMutation,
   useDeleteRoomTypeMutation,
   useListRoomsQuery,
   useListRoomsForDatesQuery,
+  useListRoomsPagedQuery,
   useCreateRoomMutation,
   useBulkCreateRoomsMutation,
   useUpdateRoomMutation,

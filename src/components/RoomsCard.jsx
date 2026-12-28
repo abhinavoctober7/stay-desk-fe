@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import Card from "./Card"
 import DataTable from "./DataTable"
 import Pagination from "./Pagination"
@@ -11,16 +11,16 @@ import Dropdown from "./Dropdown"
 import { TextInput } from "./FormControls"
 import { EyeIcon } from "./icons"
 import { useCrudList } from "../lib/useCrudList"
-import { useDeleteRoomMutation } from "../store/apiSlice"
+import { useDeleteRoomMutation, useListRoomsPagedQuery } from "../store/apiSlice"
 
 const ALL_ROOM_TYPES = { value: "", label: "All Room Types" }
 const ALL_FLOORS = { value: "", label: "All Floors" }
 
-// Client-side pagination — `rooms` is already fetched in full (it doubles
-// as data for other things: the room-type dropdown, occupancy calcs
-// elsewhere), and a property's room count is small enough that slicing the
-// already-fetched array locally is simpler than a dedicated paginated
-// fetch, with the same Previous/Next UX either way.
+// Backend pagination — same ?page=1&limit=10-style contract as Bookings.
+// `rooms` (the full, unpaginated list passed down from PropertySettings)
+// is kept around only for things that need the complete set regardless of
+// the current page/search/filter: the Floor dropdown's options and the
+// true "are there any rooms at all" check.
 const ROOMS_PAGE_SIZE = 10
 
 // Property Settings §6 "Room & room-type management" (PRD.md §4.8,
@@ -50,28 +50,23 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
       .map((floor) => ({ value: floor, label: `Floor ${floor}` })),
   ]
 
-  const filteredRooms = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    return rooms.filter((room) => {
-      if (query && !room.roomNumber.toLowerCase().includes(query)) return false
-      if (filterRoomTypeId && room.roomTypeId?._id !== filterRoomTypeId) return false
-      if (filterFloor && room.floor !== filterFloor) return false
-      return true
-    })
-  }, [rooms, search, filterRoomTypeId, filterFloor])
-
   // A new search/filter can easily land past the end of a smaller result
   // set — same "tab/search change resets the page" rule as Bookings.
   useEffect(() => {
     setPage(1)
   }, [search, filterRoomTypeId, filterFloor])
 
-  const totalPages = Math.max(1, Math.ceil(filteredRooms.length / ROOMS_PAGE_SIZE))
-  const pagedRooms = filteredRooms.slice((page - 1) * ROOMS_PAGE_SIZE, page * ROOMS_PAGE_SIZE)
+  const { data: pagedData, isFetching: loadingPaged } = useListRoomsPagedQuery(
+    { propertyId, page, limit: ROOMS_PAGE_SIZE, search, roomTypeId: filterRoomTypeId, floor: filterFloor },
+    { skip: !propertyId || rooms.length === 0 }
+  )
+  const pagedRooms = pagedData?.rooms ?? []
+  const totalPages = pagedData?.totalPages ?? 1
+  const hasActiveFilters = Boolean(search || filterRoomTypeId || filterFloor)
 
   if (roomTypes.length === 0) {
     return (
-      <Card title="Rooms">
+      <Card>
         <p className="text-sm text-muted">Add a room type above before adding rooms.</p>
         {footer && <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
       </Card>
@@ -80,7 +75,6 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
 
   const title = (
     <div className="flex items-center gap-3">
-      <span>Rooms</span>
       {!loading && rooms.length > 0 && (
         <>
           <div className="w-56 font-normal">
@@ -112,12 +106,12 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
   return (
     <Card title={title} actions={actions}>
       <div className="flex flex-col gap-3">
-        {loading ? (
+        {loading || (loadingPaged && !pagedData) ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : rooms.length === 0 ? (
           <p className="text-sm text-muted">No rooms yet — add one above.</p>
-        ) : filteredRooms.length === 0 ? (
-          <p className="text-sm text-muted">No rooms match your search.</p>
+        ) : pagedRooms.length === 0 ? (
+          <p className="text-sm text-muted">{hasActiveFilters ? "No rooms match your search." : "No rooms yet — add one above."}</p>
         ) : (
           <DataTable
             rows={pagedRooms}

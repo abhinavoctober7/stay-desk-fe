@@ -9,11 +9,12 @@ import AddRoomTypeModal from "./AddRoomTypeModal"
 import EditRoomTypeModal from "./EditRoomTypeModal"
 import { EyeIcon } from "./icons"
 import { useCrudList } from "../lib/useCrudList"
-import { useDeleteRoomTypeMutation } from "../store/apiSlice"
+import { useDeleteRoomTypeMutation, useListRoomTypesPagedQuery } from "../store/apiSlice"
 
-// Same client-side pagination as RoomsCard, same reasoning — `roomTypes`
-// is already fetched in full (it doubles as RoomsCard's own filter
-// dropdown options), and a property rarely has more than a handful.
+// Backend pagination — same ?page=1&limit=10-style contract as Bookings.
+// `roomTypes` (the full, unpaginated list passed down from
+// PropertySettings) is kept around only for the true "are there any room
+// types at all" check and RoomsCard's own filter dropdown options.
 const ROOM_TYPES_PAGE_SIZE = 10
 
 // Property Settings §6 "Room & room-type management" (PRD.md §4.8,
@@ -36,17 +37,20 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
     return counts
   }, {})
 
-  const totalPages = Math.max(1, Math.ceil(roomTypes.length / ROOM_TYPES_PAGE_SIZE))
+  const { data: pagedData, isFetching: loadingPaged } = useListRoomTypesPagedQuery(
+    { propertyId, page, limit: ROOM_TYPES_PAGE_SIZE },
+    { skip: !propertyId || roomTypes.length === 0 }
+  )
+  const pagedRoomTypes = pagedData?.roomTypes ?? []
+  const totalPages = pagedData?.totalPages ?? 1
   // Deleting the last room type on a page (or any data change that shrinks
   // the list) can leave `page` pointing past the end — clamp it back.
   useEffect(() => {
     setPage((p) => Math.min(p, totalPages))
   }, [totalPages])
-  const pagedRoomTypes = roomTypes.slice((page - 1) * ROOM_TYPES_PAGE_SIZE, page * ROOM_TYPES_PAGE_SIZE)
 
   return (
     <Card
-      title="Room Types"
       actions={
         <div className="flex items-center gap-3">
           {!loading && roomTypes.length > 0 && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
@@ -55,7 +59,7 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
       }
     >
       <div className="flex flex-col gap-3">
-        {loading ? (
+        {loading || (loadingPaged && !pagedData) ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : roomTypes.length === 0 ? (
           <p className="text-sm text-muted">No room types yet — add one above.</p>
