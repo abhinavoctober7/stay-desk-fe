@@ -36,54 +36,66 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
         ) : roomTypes.length === 0 ? (
           <p className="text-sm text-muted">No room types yet — add one below.</p>
         ) : (
-          <div className="grid grid-cols-1 gap-3">
-            {roomTypes.map((roomType) => (
-              <div
-                key={roomType._id}
-                className="flex items-center justify-between gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-2.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {roomType.name}{" "}
-                    <span className="font-bold text-accent">
-                      [{roomCountByTypeId[roomType._id] ?? 0} {(roomCountByTypeId[roomType._id] ?? 0) === 1 ? "Room" : "Rooms"}]
-                    </span>
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-tertiary">
+          <div className="overflow-x-auto rounded-md border border-border">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border bg-nav-surface text-left text-xs font-medium uppercase tracking-wide text-muted">
+                  <th className="px-3 py-2.5">Room Type</th>
+                  <th className="px-3 py-2.5">Price / Occupancy</th>
+                  <th className="px-3 py-2.5">Amenities</th>
+                  <th className="px-3 py-2.5 text-right">Rooms</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {roomTypes.map((roomType) => (
+                  <tr key={roomType._id} className="border-b border-border last:border-0 transition-colors hover:bg-white/[0.03]">
+                    <td className="px-3 py-2.5 font-semibold text-foreground">{roomType.name}</td>
+                    <td className="px-3 py-2.5 text-tertiary">
                       {roomType.basePrice != null ? `₹${roomType.basePrice}` : "No price set"}
                       {roomType.maxOccupancy != null ? ` · Up to ${roomType.maxOccupancy} guests` : ""}
                       {roomType.maxChildOccupancy != null
                         ? ` + ${roomType.maxChildOccupancy} ${roomType.maxChildOccupancy === 1 ? "child" : "children"}`
                         : ""}
-                    </span>
-                    {roomType.amenities?.map((amenity) => (
-                      <span
-                        key={amenity}
-                        className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-tertiary"
-                      >
-                        {amenity}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setEditingRoomType(roomType)}
-                    aria-label="View / edit room type"
-                    className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
-                  >
-                    <EyeIcon className="h-4 w-4" />
-                  </button>
-                  <DeleteIconButton
-                    label="Remove room type"
-                    loading={deletingId === roomType._id}
-                    onClick={() => setPendingDelete(roomType)}
-                  />
-                </div>
-              </div>
-            ))}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {roomType.amenities?.length > 0 ? (
+                          roomType.amenities.map((amenity) => (
+                            <span
+                              key={amenity}
+                              className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-tertiary"
+                            >
+                              {amenity}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-tertiary">—</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-bold text-accent">{roomCountByTypeId[roomType._id] ?? 0}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingRoomType(roomType)}
+                          aria-label="View / edit room type"
+                          className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+                        >
+                          <EyeIcon className="h-4 w-4" />
+                        </button>
+                        <DeleteIconButton
+                          label="Remove room type"
+                          loading={deletingId === roomType._id}
+                          onClick={() => setPendingDelete(roomType)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
