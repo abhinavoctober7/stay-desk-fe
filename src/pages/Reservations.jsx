@@ -52,7 +52,7 @@ function ReservationsSkeleton() {
 export default function Reservations() {
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
   const [search, setSearch] = useState("")
-  const [activeTab, setActiveTab] = useState("upcoming")
+  const [activeTab, setActiveTab] = useState("all")
   const [fromDate, setFromDate] = useState("")
   const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
