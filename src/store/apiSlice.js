@@ -293,6 +293,13 @@ export const apiSlice = createApi({
         { type: "Room", id: "LIST" },
       ],
     }),
+    changeCheckoutDate: builder.mutation({
+      query: ({ id, checkOutDate }) => ({ url: `/api/reservations/${id}/checkout-date`, method: "PATCH", body: { checkOutDate } }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+      ],
+    }),
     addReservationPayment: builder.mutation({
       query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/payments`, method: "POST", body }),
       invalidatesTags: (result, error, { id }) => [
@@ -355,6 +362,7 @@ export const {
   useCheckInReservationMutation,
   useCheckOutReservationMutation,
   useTransferRoomMutation,
+  useChangeCheckoutDateMutation,
   useAddReservationPaymentMutation,
   useAddReservationChargeMutation,
   useAddReservationDiscountMutation,

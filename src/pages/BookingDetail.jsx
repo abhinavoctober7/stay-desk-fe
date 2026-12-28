@@ -7,6 +7,7 @@ import SecondaryButton from "../components/SecondaryButton"
 import PrimaryButton from "../components/PrimaryButton"
 import Spinner from "../components/Spinner"
 import Dropdown from "../components/Dropdown"
+import DatePicker from "../components/DatePicker"
 import Skeleton from "../components/Skeleton"
 import TransferRoomModal from "../components/TransferRoomModal"
 import { TextArea, TextInput } from "../components/FormControls"
@@ -17,11 +18,12 @@ import {
   useMarkNoShowMutation,
   useCheckInReservationMutation,
   useCheckOutReservationMutation,
+  useChangeCheckoutDateMutation,
   useAddReservationPaymentMutation,
   useAddReservationChargeMutation,
   useAddReservationDiscountMutation,
 } from "../store/apiSlice"
-import { formatDisplayDate } from "../lib/date"
+import { formatDisplayDate, addDays } from "../lib/date"
 import { BOOKING_SOURCE_LABELS } from "../lib/reservationOptions"
 
 function formatDateTime(value) {
@@ -77,6 +79,11 @@ export default function BookingDetail() {
   const [checkInReservation, { isLoading: checkingIn }] = useCheckInReservationMutation()
   const [checkOutReservation, { isLoading: checkingOut }] = useCheckOutReservationMutation()
   const submitting = isCancelSubmitting || markingNoShow || checkingIn || checkingOut
+
+  const [editingCheckout, setEditingCheckout] = useState(false)
+  const [newCheckOutDate, setNewCheckOutDate] = useState("")
+  const [checkoutError, setCheckoutError] = useState("")
+  const [changeCheckoutDate, { isLoading: changingCheckout }] = useChangeCheckoutDateMutation()
 
   // "charge" | "discount" | "payment" | null — only one inline ledger form
   // open at a time, toggled by the action row below the summary.
@@ -147,6 +154,18 @@ export default function BookingDetail() {
       await checkOutReservation(reservation._id).unwrap()
     } catch (err) {
       setError(err.message)
+    }
+  }
+
+  const handleChangeCheckout = async () => {
+    setCheckoutError("")
+    if (!newCheckOutDate) return setCheckoutError("Select a checkout date.")
+    try {
+      await changeCheckoutDate({ id: reservation._id, checkOutDate: newCheckOutDate }).unwrap()
+      setEditingCheckout(false)
+      setNewCheckOutDate("")
+    } catch (err) {
+      setCheckoutError(err.message)
     }
   }
 
@@ -242,6 +261,18 @@ export default function BookingDetail() {
             <div>
               <p className="text-xs text-muted">Check-out</p>
               <p className="font-medium text-foreground">{formatDisplayDate(reservation.checkOutDate.slice(0, 10))}</p>
+              {reservation.status === "checked_in" && !editingCheckout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewCheckOutDate(reservation.checkOutDate.slice(0, 10))
+                    setEditingCheckout(true)
+                  }}
+                  className="mt-0.5 text-xs font-medium text-accent hover:text-accent-hover"
+                >
+                  Extend / Early Checkout
+                </button>
+              )}
             </div>
             {reservation.source && (
               <div>
@@ -268,6 +299,40 @@ export default function BookingDetail() {
               </div>
             )}
           </div>
+
+          {editingCheckout && (
+            <div className="flex flex-col gap-2 rounded-md border border-border px-3.5 py-3 text-sm">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted">Change Checkout Date</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-44">
+                  <DatePicker
+                    value={newCheckOutDate}
+                    onChange={setNewCheckOutDate}
+                    minDateIso={addDays(reservation.checkInDate.slice(0, 10), 1)}
+                  />
+                </div>
+                <SecondaryButton
+                  type="button"
+                  onClick={() => {
+                    setEditingCheckout(false)
+                    setCheckoutError("")
+                  }}
+                  className="!w-auto px-4"
+                >
+                  Cancel
+                </SecondaryButton>
+                <PrimaryButton
+                  type="button"
+                  onClick={handleChangeCheckout}
+                  loading={changingCheckout}
+                  className="!w-auto px-4"
+                >
+                  Update Checkout
+                </PrimaryButton>
+              </div>
+              {checkoutError && <ErrorMessage message={checkoutError} />}
+            </div>
+          )}
 
           {additionalGuests.length > 0 && (
             <div>
