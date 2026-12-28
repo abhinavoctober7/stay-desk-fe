@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import Card from "../components/Card"
 import CardAddButton from "../components/CardAddButton"
 import Pagination from "../components/Pagination"
+import Dropdown from "../components/Dropdown"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
 import ReservationsTable from "../components/ReservationsTable"
@@ -16,11 +17,10 @@ import { useProperty } from "../lib/PropertyContext"
 // are. Bookings rows are tall, so a smaller page reads better on one screen.
 const PAGE_SIZE = 20
 
-// Status tabs rather than a dropdown filter — mirrors how front-desk staff
-// actually think about a booking list ("who's arriving", "who's in-house",
-// "what's done"), not a flat status enum. "History" merges checked_out and
-// cancelled since neither needs further action. "All" is every status at
-// once, for when staff just want the full list rather than one slice of it.
+// Status filter — front-desk staff think in terms of "who's arriving",
+// "who's in-house", "what's done" rather than a flat status enum. "History"
+// merges checked_out and cancelled since neither needs further action. "All"
+// is every status at once, for when staff just want the full list.
 const STATUS_TABS = [
   { key: "all", label: "All", statuses: ["confirmed", "checked_in", "checked_out", "cancelled"] },
   { key: "upcoming", label: "Upcoming", statuses: ["confirmed"] },
@@ -31,11 +31,6 @@ const STATUS_TABS = [
 function ReservationsSkeleton() {
   return (
     <>
-      <div className="mb-4 flex gap-4 border-b border-border">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="mb-2 h-5 w-24" />
-        ))}
-      </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Skeleton className="h-10 min-w-[220px] flex-1" />
         <Skeleton className="ml-auto h-10 w-36" />
@@ -114,36 +109,30 @@ export default function Reservations() {
         </div>
       )}
 
-      <div className="mb-4 flex gap-4 border-b border-border">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setActiveTab(tab.key)}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-1 py-2 text-sm font-medium transition ${
-              activeTab === tab.key
-                ? "border-accent text-foreground"
-                : "border-transparent text-muted hover:text-foreground"
-            }`}
-          >
-            {tab.label}
-            <span className="text-xs text-muted">({tabCounts[tab.key] ?? 0})</span>
-          </button>
-        ))}
-      </div>
-
       <Card
-        title="Bookings"
-        actions={
-          <div className="flex items-center gap-2">
-            <div className="w-72">
+        title={
+          <div className="flex items-center gap-3">
+            <span>Bookings</span>
+            <div className="w-64 font-normal">
               <TextInput
                 className="h-10"
-                placeholder="Search guest, phone, or booking code"
+                placeholder="Search bookings…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            <div className="w-44 shrink-0 font-normal">
+              <Dropdown
+                value={activeTab}
+                onChange={setActiveTab}
+                options={STATUS_TABS.map((tab) => ({ value: tab.key, label: `${tab.label} (${tabCounts[tab.key] ?? 0})` }))}
+              />
+            </div>
+          </div>
+        }
+        actions={
+          <div className="flex items-center gap-3">
+            <Pagination page={reservationsData.page} totalPages={reservationsData.totalPages} onPageChange={setPage} />
             {activeTab === "all" && (
               <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
                 + New Booking
@@ -157,19 +146,12 @@ export default function Reservations() {
         ) : reservations.length === 0 ? (
           <p className="text-sm text-muted">No bookings match these filters.</p>
         ) : (
-          <div className="flex flex-col gap-3">
-            <Pagination
-              page={reservationsData.page}
-              totalPages={reservationsData.totalPages}
-              onPageChange={setPage}
-            />
-            <ReservationsTable
-              reservations={reservations}
-              onRowClick={setSelectedReservation}
-              onEdit={setEditingReservation}
-              onView={setViewingReservation}
-            />
-          </div>
+          <ReservationsTable
+            reservations={reservations}
+            onRowClick={setSelectedReservation}
+            onEdit={setEditingReservation}
+            onView={setViewingReservation}
+          />
         )}
       </Card>
 

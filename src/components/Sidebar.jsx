@@ -33,17 +33,25 @@ function NavRow({ href, label, Icon, collapsed }) {
     <NavLink
       to={href}
       end={href === "/"}
-      title={collapsed ? label : undefined}
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-lg px-3 py-2 text-base transition-colors ${collapsed ? "justify-center" : ""} ${
+        `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-base transition-colors ${collapsed ? "justify-center" : ""} ${
           isActive
-            ? "bg-nav-surface font-medium text-foreground"
+            ? "font-medium text-foreground"
             : "text-tertiary hover:bg-nav-surface hover:text-foreground"
         }`
       }
     >
       <Icon className="h-[18px] w-[18px] shrink-0" />
       {!collapsed && <span className="truncate">{label}</span>}
+      {/* Collapsed rail has no label on screen — a hover tooltip stands in
+          for it. A custom popover rather than the native `title` attribute,
+          so it appears instantly and consistently instead of depending on
+          the browser's own hover-delay tooltip. */}
+      {collapsed && (
+        <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md border border-border bg-nav-surface px-2 py-1 text-xs font-medium text-foreground opacity-0 shadow-lg shadow-black/40 transition group-hover:opacity-100">
+          {label}
+        </span>
+      )}
     </NavLink>
   )
 }

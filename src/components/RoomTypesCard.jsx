@@ -45,19 +45,21 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
   const pagedRoomTypes = roomTypes.slice((page - 1) * ROOM_TYPES_PAGE_SIZE, page * ROOM_TYPES_PAGE_SIZE)
 
   return (
-    <Card title="Room Types" actions={<CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</CardAddButton>}>
+    <Card
+      title="Room Types"
+      actions={
+        <div className="flex items-center gap-3">
+          {!loading && roomTypes.length > 0 && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+          <CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</CardAddButton>
+        </div>
+      }
+    >
       <div className="flex flex-col gap-3">
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : roomTypes.length === 0 ? (
           <p className="text-sm text-muted">No room types yet — add one above.</p>
         ) : (
-          <>
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-          />
           <DataTable
             minWidth={640}
             rows={pagedRoomTypes}
@@ -134,7 +136,6 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
               },
             ]}
           />
-          </>
         )}
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}

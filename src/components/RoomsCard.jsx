@@ -78,11 +78,12 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
     )
   }
 
-  const actions = (
-    <div className="flex items-center gap-2">
+  const title = (
+    <div className="flex items-center gap-3">
+      <span>Rooms</span>
       {!loading && rooms.length > 0 && (
         <>
-          <div className="w-64">
+          <div className="w-56 font-normal">
             <TextInput
               className="h-10"
               placeholder="Search by room number…"
@@ -90,20 +91,26 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="w-52 shrink-0">
+          <div className="w-44 shrink-0 font-normal">
             <Dropdown value={filterRoomTypeId} onChange={setFilterRoomTypeId} options={filterRoomTypeOptions} />
           </div>
-          <div className="w-44 shrink-0">
+          <div className="w-36 shrink-0 font-normal">
             <Dropdown value={filterFloor} onChange={setFilterFloor} options={floorOptions} />
           </div>
         </>
       )}
+    </div>
+  )
+
+  const actions = (
+    <div className="flex items-center gap-3">
+      <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
       <CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room</CardAddButton>
     </div>
   )
 
   return (
-    <Card title="Rooms" actions={actions}>
+    <Card title={title} actions={actions}>
       <div className="flex flex-col gap-3">
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
@@ -112,12 +119,6 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
         ) : filteredRooms.length === 0 ? (
           <p className="text-sm text-muted">No rooms match your search.</p>
         ) : (
-          <>
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-          />
           <DataTable
             rows={pagedRooms}
             rowKey={(room) => room._id}
@@ -158,7 +159,6 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
               },
             ]}
           />
-          </>
         )}
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
