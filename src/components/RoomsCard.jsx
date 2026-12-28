@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import Card from "./Card"
 import DeleteIconButton from "./DeleteIconButton"
-import DashedAddButton from "./DashedAddButton"
+import CardAddButton from "./CardAddButton"
 import ConfirmDialog from "./ConfirmDialog"
 import AddRoomModal from "./AddRoomModal"
 import EditRoomModal from "./EditRoomModal"
@@ -59,27 +59,37 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
     )
   }
 
-  const filters = !loading && rooms.length > 0 && (
-    <div className="flex gap-2">
-      <div className="w-64">
-        <TextInput className="h-10" placeholder="Search by room number…" value={search} onChange={(e) => setSearch(e.target.value)} />
-      </div>
-      <div className="w-52 shrink-0">
-        <Dropdown value={filterRoomTypeId} onChange={setFilterRoomTypeId} options={filterRoomTypeOptions} />
-      </div>
-      <div className="w-44 shrink-0">
-        <Dropdown value={filterFloor} onChange={setFilterFloor} options={floorOptions} />
-      </div>
+  const actions = (
+    <div className="flex items-center gap-2">
+      {!loading && rooms.length > 0 && (
+        <>
+          <div className="w-64">
+            <TextInput
+              className="h-10"
+              placeholder="Search by room number…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="w-52 shrink-0">
+            <Dropdown value={filterRoomTypeId} onChange={setFilterRoomTypeId} options={filterRoomTypeOptions} />
+          </div>
+          <div className="w-44 shrink-0">
+            <Dropdown value={filterFloor} onChange={setFilterFloor} options={floorOptions} />
+          </div>
+        </>
+      )}
+      <CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room</CardAddButton>
     </div>
   )
 
   return (
-    <Card title="Rooms" actions={filters}>
+    <Card title="Rooms" actions={actions}>
       <div className="flex flex-col gap-3">
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : rooms.length === 0 ? (
-          <p className="text-sm text-muted">No rooms yet — add one below.</p>
+          <p className="text-sm text-muted">No rooms yet — add one above.</p>
         ) : filteredRooms.length === 0 ? (
           <p className="text-sm text-muted">No rooms match your search.</p>
         ) : (
@@ -126,8 +136,6 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
             </table>
           </div>
         )}
-
-        <DashedAddButton onClick={() => setShowAddModal(true)}>+ Add Room</DashedAddButton>
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
       </div>

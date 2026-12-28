@@ -1,7 +1,7 @@
 import { useState } from "react"
 import Card from "./Card"
 import DeleteIconButton from "./DeleteIconButton"
-import DashedAddButton from "./DashedAddButton"
+import CardAddButton from "./CardAddButton"
 import ConfirmDialog from "./ConfirmDialog"
 import AddRoomTypeModal from "./AddRoomTypeModal"
 import EditRoomTypeModal from "./EditRoomTypeModal"
@@ -29,12 +29,12 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
   }, {})
 
   return (
-    <Card title="Room Types">
+    <Card title="Room Types" actions={<CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</CardAddButton>}>
       <div className="flex flex-col gap-3">
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : roomTypes.length === 0 ? (
-          <p className="text-sm text-muted">No room types yet — add one below.</p>
+          <p className="text-sm text-muted">No room types yet — add one above.</p>
         ) : (
           <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full min-w-[640px] border-collapse text-sm">
@@ -98,8 +98,6 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
             </table>
           </div>
         )}
-
-        <DashedAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</DashedAddButton>
 
         {footer && <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-4">{footer}</div>}
       </div>
