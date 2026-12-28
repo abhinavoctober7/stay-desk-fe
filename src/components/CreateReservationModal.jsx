@@ -42,7 +42,7 @@ const STEP_LABELS = ["Dates, Rooms & Occupancy", "Guests", "Payment"]
 
 // Edit Booking pre-fill — every room carries the same additional-guest list
 // (no per-room assignment UI), so dedupe across rooms and exclude the
-// primary guest. Mirrors ReservationDetailModal's identical derivation.
+// primary guest. Mirrors BookingDetail's identical derivation.
 function deriveAdditionalGuestsFromReservation(reservation) {
   if (!reservation) return []
   const seen = new Set([String(reservation.guestId?._id)])

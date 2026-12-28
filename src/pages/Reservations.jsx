@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import Card from "../components/Card"
 import CardAddButton from "../components/CardAddButton"
 import Pagination from "../components/Pagination"
@@ -8,7 +9,6 @@ import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
 import ReservationsTable from "../components/ReservationsTable"
 import CreateReservationModal from "../components/CreateReservationModal"
-import ReservationDetailModal from "../components/ReservationDetailModal"
 import Skeleton from "../components/Skeleton"
 import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
@@ -50,6 +50,7 @@ function ReservationsSkeleton() {
 
 // PRD.md §4.4 Reservations Management.
 export default function Reservations() {
+  const navigate = useNavigate()
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
   const [search, setSearch] = useState("")
   const [activeTab, setActiveTab] = useState("all")
@@ -58,7 +59,6 @@ export default function Reservations() {
   const [page, setPage] = useState(1)
 
   const [showCreate, setShowCreate] = useState(false)
-  const [selectedReservation, setSelectedReservation] = useState(null)
   const [editingReservation, setEditingReservation] = useState(null)
   const [viewingReservation, setViewingReservation] = useState(null)
 
@@ -159,7 +159,7 @@ export default function Reservations() {
         ) : (
           <ReservationsTable
             reservations={reservations}
-            onRowClick={setSelectedReservation}
+            onRowClick={(r) => navigate(`/reservations/${r._id}`)}
             onEdit={setEditingReservation}
             onView={setViewingReservation}
           />
@@ -182,14 +182,6 @@ export default function Reservations() {
           reservation={editingReservation}
           onClose={() => setEditingReservation(null)}
           onCreated={() => setEditingReservation(null)}
-        />
-      )}
-
-      {selectedReservation && (
-        <ReservationDetailModal
-          reservation={selectedReservation}
-          onClose={() => setSelectedReservation(null)}
-          onChanged={(updated) => setSelectedReservation(updated)}
         />
       )}
 
