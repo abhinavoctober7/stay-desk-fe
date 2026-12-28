@@ -10,9 +10,9 @@ import { formatDisplayDate, nightsBetween } from "../lib/date"
 // than a separate heading per day.
 export default function ReservationsTable({ reservations, onRowClick, onEdit, onView }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="max-h-[560px] overflow-y-auto overflow-x-auto rounded-lg border border-border">
       <table className="w-full min-w-[820px] border-collapse text-sm">
-        <thead>
+        <thead className="sticky top-0 z-10">
           <tr className="border-b border-border bg-nav-surface text-left text-xs font-medium uppercase tracking-wide text-muted">
             <th className="px-4 py-2.5">Guest</th>
             <th className="px-4 py-2.5">Room</th>
