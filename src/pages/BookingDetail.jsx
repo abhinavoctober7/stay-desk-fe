@@ -8,6 +8,7 @@ import PrimaryButton from "../components/PrimaryButton"
 import Spinner from "../components/Spinner"
 import Dropdown from "../components/Dropdown"
 import Skeleton from "../components/Skeleton"
+import TransferRoomModal from "../components/TransferRoomModal"
 import { TextArea, TextInput } from "../components/FormControls"
 import { ChevronLeftIcon } from "../components/icons"
 import {
@@ -69,6 +70,7 @@ export default function BookingDetail() {
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState("")
   const [error, setError] = useState("")
+  const [transferringRoom, setTransferringRoom] = useState(null)
   const [cancelReservation, { isLoading: isCancelSubmitting }] = useCancelReservationMutation()
   const [checkInReservation, { isLoading: checkingIn }] = useCheckInReservationMutation()
   const [checkOutReservation, { isLoading: checkingOut }] = useCheckOutReservationMutation()
@@ -291,6 +293,15 @@ export default function BookingDetail() {
                         {checkedOutAt && <>Checked out {checkedOutAt}</>}
                       </p>
                     )}
+                    {reservation.status === "checked_in" && (
+                      <button
+                        type="button"
+                        onClick={() => setTransferringRoom(room)}
+                        className="mt-1.5 text-xs font-medium text-accent hover:text-accent-hover"
+                      >
+                        Transfer Room
+                      </button>
+                    )}
                   </div>
                 )
               })}
@@ -497,6 +508,10 @@ export default function BookingDetail() {
           )}
         </div>
       </Card>
+
+      {transferringRoom && (
+        <TransferRoomModal reservation={reservation} room={transferringRoom} onClose={() => setTransferringRoom(null)} />
+      )}
     </>
   )
 }

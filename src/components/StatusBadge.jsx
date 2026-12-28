@@ -40,7 +40,7 @@ function label(status) {
 export default function StatusBadge({ status, className = "" }) {
   const tone = TONES[status] ?? DEFAULT_TONE
   return (
-    <span className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium ${tone} ${className}`}>
+    <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ${tone} ${className}`}>
       {label(status)}
     </span>
   )
