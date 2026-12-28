@@ -34,9 +34,11 @@ export default function ReservationsTable({ reservations, onRowClick, onEdit, on
         const roomLabel = [...roomTypeCounts.entries()]
           .map(([name, count]) => (count > 1 ? `${name} ×${count}` : name))
           .join(", ")
+        const roomNumbers = r.rooms.map((room) => room.roomId?.roomNumber).filter(Boolean).join(", ")
         const nights = nightsBetween(r.checkInDate?.slice(0, 10), r.checkOutDate?.slice(0, 10))
         return (
           <>
+            {roomNumbers && <span className="font-medium text-foreground">{roomNumbers} · </span>}
             {roomLabel}
             <span className="text-muted"> · {nights} night{nights !== 1 ? "s" : ""}</span>
           </>
