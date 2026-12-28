@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import Card from "../components/Card"
+import CardAddButton from "../components/CardAddButton"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
 import ReservationsTable from "../components/ReservationsTable"
@@ -115,36 +116,37 @@ export default function Reservations() {
         ))}
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="min-w-[220px] flex-1">
-          <TextInput placeholder="Search guest, phone, or booking code" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate(true)}
-          disabled={rooms.length === 0}
-          className="ml-auto rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          + New Booking
-        </button>
-      </div>
-
-      {rooms.length === 0 ? (
-        <Card>
+      <Card
+        title="Bookings"
+        actions={
+          <div className="flex items-center gap-2">
+            <div className="w-72">
+              <TextInput
+                className="h-10"
+                placeholder="Search guest, phone, or booking code"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
+              + New Booking
+            </CardAddButton>
+          </div>
+        }
+      >
+        {rooms.length === 0 ? (
           <p className="text-sm text-muted">Add rooms in Property Settings before creating bookings.</p>
-        </Card>
-      ) : visibleReservations.length === 0 ? (
-        <Card>
+        ) : visibleReservations.length === 0 ? (
           <p className="text-sm text-muted">No bookings match these filters.</p>
-        </Card>
-      ) : (
-        <ReservationsTable
-          reservations={visibleReservations}
-          onRowClick={setSelectedReservation}
-          onEdit={setEditingReservation}
-          onView={setViewingReservation}
-        />
-      )}
+        ) : (
+          <ReservationsTable
+            reservations={visibleReservations}
+            onRowClick={setSelectedReservation}
+            onEdit={setEditingReservation}
+            onView={setViewingReservation}
+          />
+        )}
+      </Card>
 
       {showCreate && (
         <CreateReservationModal

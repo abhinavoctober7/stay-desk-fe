@@ -3,12 +3,13 @@
 // sized down to fit alongside a card title instead of a full page header.
 // Replaces the full-width dashed "+ Add X" button that used to sit below a
 // card's list; use this consistently for any card listing manageable items.
-export default function CardAddButton({ onClick, children, className = "" }) {
+export default function CardAddButton({ onClick, children, disabled = false, className = "" }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 rounded-md bg-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-accent-hover ${className}`}
+      disabled={disabled}
+      className={`flex h-10 shrink-0 items-center justify-center rounded-md bg-accent px-4 text-xs font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
