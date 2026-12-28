@@ -2,14 +2,12 @@ import { useMemo, useState } from "react"
 import Card from "../components/Card"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
-import ReservationRow from "../components/ReservationRow"
-import SectionHeading from "../components/SectionHeading"
+import ReservationsTable from "../components/ReservationsTable"
 import CreateReservationModal from "../components/CreateReservationModal"
 import ReservationDetailModal from "../components/ReservationDetailModal"
 import Skeleton from "../components/Skeleton"
 import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
-import { formatGroupHeading } from "../lib/date"
 
 // Status tabs rather than a dropdown filter — mirrors how front-desk staff
 // actually think about a booking list ("who's arriving", "who's in-house",
@@ -33,17 +31,13 @@ function ReservationsSkeleton() {
         <Skeleton className="h-10 min-w-[220px] flex-1" />
         <Skeleton className="ml-auto h-10 w-36" />
       </div>
-      <div className="flex flex-col gap-6">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i}>
-            <Skeleton className="mb-3 h-4 w-40" />
-            <div className="flex flex-col gap-2.5">
-              {Array.from({ length: 3 }).map((_, j) => (
-                <Skeleton key={j} className="h-16 w-full" />
-              ))}
-            </div>
-          </div>
-        ))}
+      <div className="overflow-hidden rounded-lg border border-border">
+        <Skeleton className="h-10 w-full rounded-none" />
+        <div className="flex flex-col gap-px bg-border">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full rounded-none" />
+          ))}
+        </div>
       </div>
     </>
   )
@@ -84,19 +78,6 @@ export default function Reservations() {
     () => reservations.filter((r) => activeStatuses.includes(r.status)),
     [reservations, activeStatuses]
   )
-
-  // Grouped by check-in date (backend already sorts `reservations` by
-  // checkInDate desc) so the list reads as "who's arriving when" rather than
-  // a flat, date-repeating table.
-  const reservationsByDate = useMemo(() => {
-    const groups = new Map()
-    for (const reservation of visibleReservations) {
-      const dateKey = reservation.checkInDate.slice(0, 10)
-      if (!groups.has(dateKey)) groups.set(dateKey, [])
-      groups.get(dateKey).push(reservation)
-    }
-    return [...groups.entries()]
-  }, [visibleReservations])
 
   if (propertiesLoading || loading) return <ReservationsSkeleton />
 
@@ -157,29 +138,12 @@ export default function Reservations() {
           <p className="text-sm text-muted">No bookings match these filters.</p>
         </Card>
       ) : (
-        <div className="flex flex-col gap-6">
-          {reservationsByDate.map(([dateKey, group]) => (
-            <div key={dateKey}>
-              <SectionHeading
-                title={formatGroupHeading(dateKey)}
-                meta={`${group.length} arrival${group.length !== 1 ? "s" : ""}`}
-                className="mb-3"
-              />
-              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-                {group.map((reservation) => (
-                  <ReservationRow
-                    key={reservation._id}
-                    reservation={reservation}
-                    showDates={false}
-                    onClick={() => setSelectedReservation(reservation)}
-                    onEdit={() => setEditingReservation(reservation)}
-                    onView={() => setViewingReservation(reservation)}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <ReservationsTable
+          reservations={visibleReservations}
+          onRowClick={setSelectedReservation}
+          onEdit={setEditingReservation}
+          onView={setViewingReservation}
+        />
       )}
 
       {showCreate && (
