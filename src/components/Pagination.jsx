@@ -5,10 +5,10 @@
 // doesn't care which, it only renders controls and fires the callback.
 // Rendered inline in each card's header actions row (alongside search/add
 // button), not as its own row — unstyled wrapper so it just drops into
-// whatever flex row the caller already has.
+// whatever flex row the caller already has. Always rendered, even with a
+// single page — Previous/Next just end up disabled — for visual
+// consistency regardless of row count.
 export default function Pagination({ page, totalPages, onPageChange }) {
-  if (totalPages <= 1) return null
-
   return (
     <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm">
       <button

@@ -14,8 +14,9 @@ import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 
 // Rows per backend page — same contract on every paginated list endpoint
-// (?page=1&limit=100-style).
-const PAGE_SIZE = 100
+// (?page=1&limit=100-style), chosen per list based on how dense its rows
+// are. Bookings rows are tall, so a smaller page reads better on one screen.
+const PAGE_SIZE = 20
 
 // Status filter — front-desk staff think in terms of "who's arriving",
 // "who's in-house", "what's done" rather than a flat status enum. "History"
