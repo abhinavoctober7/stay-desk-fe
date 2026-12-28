@@ -260,6 +260,13 @@ export const apiSlice = createApi({
         { type: "Reservation", id: "LIST" },
       ],
     }),
+    markNoShow: builder.mutation({
+      query: (id) => ({ url: `/api/reservations/${id}/no-show`, method: "PATCH" }),
+      invalidatesTags: (result, error, id) => [
+        { type: "Reservation", id },
+        { type: "Reservation", id: "LIST" },
+      ],
+    }),
     checkInReservation: builder.mutation({
       query: (id) => ({ url: `/api/reservations/${id}/check-in`, method: "PATCH" }),
       // Check-in/out also flip the room's housekeeping status server-side
@@ -344,6 +351,7 @@ export const {
   useCreateReservationMutation,
   useUpdateReservationMutation,
   useCancelReservationMutation,
+  useMarkNoShowMutation,
   useCheckInReservationMutation,
   useCheckOutReservationMutation,
   useTransferRoomMutation,

@@ -14,6 +14,7 @@ import { ChevronLeftIcon } from "../components/icons"
 import {
   useGetReservationQuery,
   useCancelReservationMutation,
+  useMarkNoShowMutation,
   useCheckInReservationMutation,
   useCheckOutReservationMutation,
   useAddReservationPaymentMutation,
@@ -72,9 +73,10 @@ export default function BookingDetail() {
   const [error, setError] = useState("")
   const [transferringRoom, setTransferringRoom] = useState(null)
   const [cancelReservation, { isLoading: isCancelSubmitting }] = useCancelReservationMutation()
+  const [markNoShow, { isLoading: markingNoShow }] = useMarkNoShowMutation()
   const [checkInReservation, { isLoading: checkingIn }] = useCheckInReservationMutation()
   const [checkOutReservation, { isLoading: checkingOut }] = useCheckOutReservationMutation()
-  const submitting = isCancelSubmitting || checkingIn || checkingOut
+  const submitting = isCancelSubmitting || markingNoShow || checkingIn || checkingOut
 
   // "charge" | "discount" | "payment" | null — only one inline ledger form
   // open at a time, toggled by the action row below the summary.
@@ -105,9 +107,19 @@ export default function BookingDetail() {
   }
 
   const canCancel = reservation.status === "confirmed"
+  const canMarkNoShow = reservation.status === "confirmed"
   const canCheckIn = reservation.status === "confirmed"
   const canCheckOut = reservation.status === "checked_in"
   const canEditLedger = reservation.status !== "cancelled"
+
+  const handleNoShow = async () => {
+    setError("")
+    try {
+      await markNoShow(reservation._id).unwrap()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
 
   const handleCancel = async () => {
     setError("")
@@ -448,7 +460,7 @@ export default function BookingDetail() {
 
           {!cancelling && error && <ErrorMessage message={error} />}
 
-          {(canCheckIn || canCheckOut || canCancel) && (
+          {(canCheckIn || canCheckOut || canCancel || canMarkNoShow) && (
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               {!cancelling ? (
                 <div className="flex gap-3">
@@ -471,6 +483,13 @@ export default function BookingDetail() {
                     >
                       {submitting ? <Spinner className="h-5 w-5" /> : "Check Out"}
                     </button>
+                  )}
+                  {canMarkNoShow && (
+                    <div className="shrink-0">
+                      <SecondaryButton type="button" onClick={handleNoShow} loading={markingNoShow} disabled={submitting} className="px-4">
+                        Mark No-Show
+                      </SecondaryButton>
+                    </div>
                   )}
                   {canCancel && (
                     <div className="shrink-0">

@@ -20,13 +20,13 @@ const PAGE_SIZE = 20
 
 // Status filter — front-desk staff think in terms of "who's arriving",
 // "who's in-house", "what's done" rather than a flat status enum. "History"
-// merges checked_out and cancelled since neither needs further action. "All"
-// is every status at once, for when staff just want the full list.
+// merges checked_out, cancelled, and no_show since none need further action.
+// "All" is every status at once, for when staff just want the full list.
 const STATUS_TABS = [
-  { key: "all", label: "All", statuses: ["confirmed", "checked_in", "checked_out", "cancelled"] },
+  { key: "all", label: "All", statuses: ["confirmed", "checked_in", "checked_out", "cancelled", "no_show"] },
   { key: "upcoming", label: "Upcoming", statuses: ["confirmed"] },
   { key: "checked_in", label: "Checked In", statuses: ["checked_in"] },
-  { key: "history", label: "History", statuses: ["checked_out", "cancelled"] },
+  { key: "history", label: "History", statuses: ["checked_out", "cancelled", "no_show"] },
 ]
 
 function ReservationsSkeleton() {

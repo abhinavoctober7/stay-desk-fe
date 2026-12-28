@@ -24,6 +24,7 @@ const TONES = {
   confirmed: "bg-info/12 text-info",
   checked_in: "bg-success/12 text-success",
   checked_out: "bg-muted/15 text-muted-2",
+  no_show: "bg-danger/15 text-danger",
 }
 
 const DEFAULT_TONE = "bg-nav-surface text-tertiary"
@@ -31,6 +32,7 @@ const DEFAULT_TONE = "bg-nav-surface text-tertiary"
 const LABELS = {
   fee_pending: "Fee Pending",
   confirmed: "Upcoming",
+  no_show: "No Show",
 }
 
 function label(status) {
