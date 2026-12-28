@@ -225,12 +225,17 @@ export default function PropertySettings() {
         type="button"
         onClick={() => setStep((s) => Math.max(0, s - 1))}
         disabled={step === 0}
-        className="!w-auto shrink-0 px-5"
+        className="!w-auto shrink-0 !py-2 px-4 text-xs"
       >
         Back
       </SecondaryButton>
 
-      <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-6">
+      <PrimaryButton
+        type="button"
+        onClick={handleSave}
+        loading={saving}
+        className="!w-auto shrink-0 !py-2 px-4 text-xs"
+      >
         {step < STEPS.length - 1 ? "Save & Continue" : "Save Changes"}
       </PrimaryButton>
     </>
