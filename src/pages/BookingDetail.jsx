@@ -173,15 +173,11 @@ export default function BookingDetail() {
               )}
               <div className="grid grid-cols-1 gap-2.5">
                 {reservation.rooms.map((room, i) => (
-                  <div key={i} className="rounded-md border border-border px-3.5 py-2.5 text-sm">
+                  <div key={i} className="flex items-center justify-between rounded-md border border-border px-3.5 py-2.5 text-sm">
                     <span className="font-medium text-foreground">Room {room.roomId?.roomNumber}</span>
-                    <button
-                      type="button"
-                      onClick={() => setTransferringRoom(room)}
-                      className="mt-1.5 block text-xs font-medium text-accent hover:text-accent-hover"
-                    >
+                    <SecondaryButton type="button" onClick={() => setTransferringRoom(room)} className="!w-auto px-4">
                       Transfer Room
-                    </button>
+                    </SecondaryButton>
                   </div>
                 ))}
               </div>
