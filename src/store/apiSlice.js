@@ -210,6 +210,19 @@ export const apiSlice = createApi({
       query: ({ id, ...body }) => ({ url: `/api/guests/${id}`, method: "PATCH", body }),
       invalidatesTags: (result, error, { id }) => [{ type: "Guest", id }, { type: "Guest", id: "LIST" }],
     }),
+    // Guest Check-in's ID-capture step — attaches a scan to a guest who
+    // already exists (their booking was made without one on file yet).
+    // `formData` (aadhaarNumber + idScanFront/idScanBack) is passed through
+    // as-is rather than spread — spreading a FormData instance doesn't copy
+    // its entries the way spreading a plain object does. Same "fetchBaseQuery
+    // lets the browser set the multipart boundary" deal as createGuest above.
+    addGuestDocument: builder.mutation({
+      query: ({ id, formData }) => ({ url: `/api/guests/${id}/documents`, method: "POST", body: formData }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Guest", id },
+        { type: "Reservation", id: "LIST" },
+      ],
+    }),
     // Triggered (via the lazy hook) right after an Aadhaar scan extracts a
     // 12-digit number — an Aadhaar card itself never prints a phone number,
     // but a returning guest's existing record already has one on file.
@@ -351,6 +364,7 @@ export const {
   useLazySearchGuestsQuery,
   useCreateGuestMutation,
   useUpdateGuestMutation,
+  useAddGuestDocumentMutation,
   useLazyFindGuestByAadhaarQuery,
   useScanAadhaarImageMutation,
   useListReservationsQuery,

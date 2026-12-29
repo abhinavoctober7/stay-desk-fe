@@ -10,6 +10,7 @@ import Dropdown from "../components/Dropdown"
 import DatePicker from "../components/DatePicker"
 import Skeleton from "../components/Skeleton"
 import TransferRoomModal from "../components/TransferRoomModal"
+import CaptureGuestIdCard from "../components/CaptureGuestIdCard"
 import { TextArea, TextInput } from "../components/FormControls"
 import { ChevronLeftIcon } from "../components/icons"
 import {
@@ -332,6 +333,10 @@ export default function BookingDetail() {
               </div>
               {checkoutError && <ErrorMessage message={checkoutError} />}
             </div>
+          )}
+
+          {["confirmed", "checked_in"].includes(reservation.status) && (
+            <CaptureGuestIdCard guest={reservation.guestId} />
           )}
 
           {additionalGuests.length > 0 && (
