@@ -17,6 +17,7 @@ import GuestDetailFields, {
 import DeleteIconButton from "./DeleteIconButton"
 import DashedAddButton from "./DashedAddButton"
 import ErrorMessage from "./ErrorMessage"
+import InfoGrid, { InfoItem } from "./InfoGrid"
 import ConfirmDialog from "./ConfirmDialog"
 import PrimaryButton from "./PrimaryButton"
 import SecondaryButton from "./SecondaryButton"
@@ -784,67 +785,80 @@ export default function CreateReservationModal({
           disabled={viewOnly}
           className={`flex min-w-0 flex-col gap-4 border-0 p-0 m-0 ${embedded ? "" : "min-h-[calc(100vh-216px)]"}`}
         >
-        {(currentStep === 1 || viewOnly) && (
+        {(currentStep === 1 || viewOnly) && (viewOnly ? (
           <>
-            {viewOnly && (
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{STEP_LABELS[0]}</p>
-            )}
-            <Field label="Source of Booking" required={!viewOnly} error={fieldErrors.source}>
-              {viewOnly ? (
-                <p className="text-[15px] font-medium text-foreground">{BOOKING_SOURCE_LABELS[source] ?? source ?? "—"}</p>
-              ) : (
-                <Dropdown
-                  value={source}
-                  onChange={(v) => {
-                    setSource(v)
-                    setFieldErrors((prev) => (prev.source ? { ...prev, source: null } : prev))
-                  }}
-                  options={BOOKING_SOURCE_OPTIONS}
-                  placeholder="Select source"
-                  error={Boolean(fieldErrors.source)}
-                />
-              )}
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{STEP_LABELS[0]}</p>
+            <InfoGrid>
+              <InfoItem label="Source of Booking">{BOOKING_SOURCE_LABELS[source] ?? source}</InfoItem>
+              <InfoItem label="Check-in Date">{formatDisplayDate(checkInDate)}</InfoItem>
+              <InfoItem label="Check-out Date">{formatDisplayDate(checkOutDate)}</InfoItem>
+              <InfoItem label="Adults">{adultsCount}</InfoItem>
+              <InfoItem label="Children">{childrenCount}</InfoItem>
+            </InfoGrid>
+            <Field label="Rooms">
+              <div className="flex flex-col gap-2">
+                {reservation.rooms.map((room, i) => (
+                  <div key={i} className="flex items-center justify-between gap-3 rounded-md border border-border px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">{room.roomId?.roomNumber ?? "Room"}</p>
+                      {room.roomTypeId?.name && (
+                        <span className="mt-0.5 inline-flex truncate rounded-md border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                          {room.roomTypeId.name}
+                        </span>
+                      )}
+                    </div>
+                    <p className="shrink-0 text-sm font-medium text-foreground">₹{room.nightlyRate.toLocaleString("en-IN")}/night</p>
+                  </div>
+                ))}
+              </div>
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field label="Source of Booking" required error={fieldErrors.source}>
+              <Dropdown
+                value={source}
+                onChange={(v) => {
+                  setSource(v)
+                  setFieldErrors((prev) => (prev.source ? { ...prev, source: null } : prev))
+                }}
+                options={BOOKING_SOURCE_OPTIONS}
+                placeholder="Select source"
+                error={Boolean(fieldErrors.source)}
+              />
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Check-in Date" required={!viewOnly} error={fieldErrors.checkInDate}>
-                {viewOnly ? (
-                  <p className="text-[15px] font-medium text-foreground">{formatDisplayDate(checkInDate)}</p>
-                ) : (
-                  <div ref={checkInFieldRef}>
-                    <DatePicker
-                      value={checkInDate}
-                      error={Boolean(fieldErrors.checkInDate)}
-                      minDateIso={TODAY_ISO}
-                      onChange={(iso) => {
-                        setCheckInDate(iso)
-                        if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
-                        setRoomRows([])
-                        setFieldErrors((prev) => (prev.checkInDate ? { ...prev, checkInDate: null } : prev))
-                      }}
-                    />
-                  </div>
-                )}
-              </Field>
-              <Field label="Check-out Date" required={!viewOnly} error={fieldErrors.checkOutDate}>
-                {viewOnly ? (
-                  <p className="text-[15px] font-medium text-foreground">{formatDisplayDate(checkOutDate)}</p>
-                ) : (
+              <Field label="Check-in Date" required error={fieldErrors.checkInDate}>
+                <div ref={checkInFieldRef}>
                   <DatePicker
-                    value={checkOutDate}
-                    error={Boolean(fieldErrors.checkOutDate)}
-                    minDateIso={checkInDate ? addDays(checkInDate, 1) : TODAY_ISO}
+                    value={checkInDate}
+                    error={Boolean(fieldErrors.checkInDate)}
+                    minDateIso={TODAY_ISO}
                     onChange={(iso) => {
-                      setCheckOutDate(iso)
+                      setCheckInDate(iso)
+                      if (checkOutDate && checkOutDate <= iso) setCheckOutDate(addDays(iso, 1))
                       setRoomRows([])
-                      setFieldErrors((prev) => (prev.checkOutDate ? { ...prev, checkOutDate: null } : prev))
+                      setFieldErrors((prev) => (prev.checkInDate ? { ...prev, checkInDate: null } : prev))
                     }}
                   />
-                )}
+                </div>
+              </Field>
+              <Field label="Check-out Date" required error={fieldErrors.checkOutDate}>
+                <DatePicker
+                  value={checkOutDate}
+                  error={Boolean(fieldErrors.checkOutDate)}
+                  minDateIso={checkInDate ? addDays(checkInDate, 1) : TODAY_ISO}
+                  onChange={(iso) => {
+                    setCheckOutDate(iso)
+                    setRoomRows([])
+                    setFieldErrors((prev) => (prev.checkOutDate ? { ...prev, checkOutDate: null } : prev))
+                  }}
+                />
               </Field>
             </div>
 
-            {!viewOnly && checkInDate && checkOutDate && (
+            {checkInDate && checkOutDate && (
               <div
                 className={`rounded-md border px-3.5 py-2.5 text-sm ${
                   checkingAvailability
@@ -862,24 +876,8 @@ export default function CreateReservationModal({
               </div>
             )}
 
-            <Field label="Rooms" required={!viewOnly} error={fieldErrors.roomsGeneral}>
-              {viewOnly ? (
-                <div className="flex flex-col gap-2">
-                  {reservation.rooms.map((room, i) => (
-                    <div key={i} className="flex items-center justify-between gap-3 rounded-md border border-border px-3.5 py-2.5">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-foreground">{room.roomId?.roomNumber ?? "Room"}</p>
-                        {room.roomTypeId?.name && (
-                          <span className="mt-0.5 inline-flex truncate rounded-md border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-foreground">
-                            {room.roomTypeId.name}
-                          </span>
-                        )}
-                      </div>
-                      <p className="shrink-0 text-sm font-medium text-foreground">₹{room.nightlyRate.toLocaleString("en-IN")}/night</p>
-                    </div>
-                  ))}
-                </div>
-              ) : !checkInDate || !checkOutDate ? (
+            <Field label="Rooms" required error={fieldErrors.roomsGeneral}>
+              {!checkInDate || !checkOutDate ? (
                 <p className="rounded-md border border-dashed border-border-strong px-3.5 py-4 text-center text-sm text-muted">
                   Select check-in and check-out dates first to see available rooms.
                 </p>
@@ -947,9 +945,9 @@ export default function CreateReservationModal({
             <div className="grid grid-cols-2 gap-3">
               <Field
                 label="Adults"
-                required={!viewOnly}
+                required
                 hint={
-                  viewOnly ? undefined : roomRows.length === 0 ? (
+                  roomRows.length === 0 ? (
                     "Select a room first."
                   ) : (
                     <>
@@ -964,45 +962,37 @@ export default function CreateReservationModal({
                   )
                 }
               >
-                {viewOnly ? (
-                  <p className="text-[15px] font-medium text-foreground">{adultsCount}</p>
-                ) : (
-                  <CounterInput
-                    onDecrement={() => commitAdultsCount(adultsCount - 1)}
-                    onIncrement={() => commitAdultsCount(adultsCount + 1)}
-                    decrementDisabled={roomRows.length === 0 || adultsCount <= 1}
-                    incrementDisabled={roomRows.length === 0 || (maxAdults != null && adultsCount >= maxAdults)}
-                  >
-                    <TextInput type="number" readOnly value={adultsCount} className="cursor-default text-center" />
-                  </CounterInput>
-                )}
+                <CounterInput
+                  onDecrement={() => commitAdultsCount(adultsCount - 1)}
+                  onIncrement={() => commitAdultsCount(adultsCount + 1)}
+                  decrementDisabled={roomRows.length === 0 || adultsCount <= 1}
+                  incrementDisabled={roomRows.length === 0 || (maxAdults != null && adultsCount >= maxAdults)}
+                >
+                  <TextInput type="number" readOnly value={adultsCount} className="cursor-default text-center" />
+                </CounterInput>
               </Field>
               <Field
                 label="Children"
                 hint={
-                  viewOnly ? undefined : roomRows.length === 0
+                  roomRows.length === 0
                     ? "Select a room first."
                     : maxChildren != null
                       ? `Max ${maxChildren} for the selected room(s).`
                       : undefined
                 }
               >
-                {viewOnly ? (
-                  <p className="text-[15px] font-medium text-foreground">{childrenCount}</p>
-                ) : (
-                  <CounterInput
-                    onDecrement={() => setChildrenCount((n) => Math.max(n - 1, 0))}
-                    onIncrement={() => setChildrenCount((n) => (maxChildren != null ? Math.min(n + 1, maxChildren) : n + 1))}
-                    decrementDisabled={roomRows.length === 0 || childrenCount <= 0}
-                    incrementDisabled={roomRows.length === 0 || (maxChildren != null && childrenCount >= maxChildren)}
-                  >
-                    <TextInput type="number" readOnly value={childrenCount} className="cursor-default text-center" />
-                  </CounterInput>
-                )}
+                <CounterInput
+                  onDecrement={() => setChildrenCount((n) => Math.max(n - 1, 0))}
+                  onIncrement={() => setChildrenCount((n) => (maxChildren != null ? Math.min(n + 1, maxChildren) : n + 1))}
+                  decrementDisabled={roomRows.length === 0 || childrenCount <= 0}
+                  incrementDisabled={roomRows.length === 0 || (maxChildren != null && childrenCount >= maxChildren)}
+                >
+                  <TextInput type="number" readOnly value={childrenCount} className="cursor-default text-center" />
+                </CounterInput>
               </Field>
             </div>
           </>
-        )}
+        ))}
 
         {(currentStep === 2 || viewOnly) && (
           <>
@@ -1113,29 +1103,21 @@ export default function CreateReservationModal({
           </>
         )}
 
-        {(currentStep === 3 || viewOnly) && (
+        {(currentStep === 3 || viewOnly) && (viewOnly ? (
           <>
-            {viewOnly && (
-              <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted border-t border-border pt-4">
-                {STEP_LABELS[2]}
-              </p>
-            )}
-            {viewOnly ? (
-              <div>
-                <p className="text-xs text-muted">Tax Inclusive</p>
-                <p className="font-medium text-foreground">{taxInclusive ? "Yes" : "No"}</p>
-              </div>
-            ) : (
-              <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
-            )}
+            <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted border-t border-border pt-4">
+              {STEP_LABELS[2]}
+            </p>
+            <InfoGrid cols={2}>
+              <InfoItem label="Tax Inclusive">{taxInclusive ? "Yes" : "No"}</InfoItem>
+              <InfoItem label="Advance Paid">₹{(Number(advancePaid) || 0).toLocaleString("en-IN")}</InfoItem>
+            </InfoGrid>
+          </>
+        ) : (
+          <>
+            <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
 
-            {/* Skipped entirely in viewOnly — this is a live recompute from
-                room rate × nights for Create/Edit's in-progress pricing
-                preview, so it can drift from the actual persisted totals
-                once a booking has charges/discounts/payments on it
-                (BookingDetail's own Payment Summary ledger is the
-                authoritative source for an already-persisted booking). */}
-            {!viewOnly && nights > 0 && (
+            {nights > 0 && (
               <div className="flex flex-col gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
                 {roomBreakdown.length > 1 && roomBreakdown.map((room) => (
                   <div key={room.id} className="flex flex-col gap-1 border-b border-border pb-3 last:border-b-0 last:pb-0">
@@ -1183,46 +1165,38 @@ export default function CreateReservationModal({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-label">Advance Paid</p>
-                {!viewOnly && (
-                  <p className="mt-1.5 text-xs text-muted">
-                    Optional — amount collected upfront.
-                    {totalAmount > 0 && (
-                      <>
-                        <br />
-                        Can't exceed the total (₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}).
-                      </>
-                    )}
-                  </p>
-                )}
-              </div>
-              {viewOnly ? (
-                <p className="shrink-0 text-[15px] font-medium text-foreground">
-                  ₹{(Number(advancePaid) || 0).toLocaleString("en-IN")}
+                <p className="mt-1.5 text-xs text-muted">
+                  Optional — amount collected upfront.
+                  {totalAmount > 0 && (
+                    <>
+                      <br />
+                      Can't exceed the total (₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}).
+                    </>
+                  )}
                 </p>
-              ) : (
-                <div className="w-40 shrink-0">
-                  <CurrencyInput
-                    min="0"
-                    max={totalAmount || undefined}
-                    placeholder="0"
-                    value={advancePaid}
-                    onChange={(e) => {
-                      const raw = e.target.value
-                      if (raw === "") {
-                        setAdvancePaid("")
-                        return
-                      }
-                      const num = Number(raw)
-                      if (!Number.isFinite(num)) return
-                      const capped = totalAmount > 0 ? Math.min(Math.max(num, 0), totalAmount) : Math.max(num, 0)
-                      setAdvancePaid(String(capped))
-                    }}
-                  />
-                </div>
-              )}
+              </div>
+              <div className="w-40 shrink-0">
+                <CurrencyInput
+                  min="0"
+                  max={totalAmount || undefined}
+                  placeholder="0"
+                  value={advancePaid}
+                  onChange={(e) => {
+                    const raw = e.target.value
+                    if (raw === "") {
+                      setAdvancePaid("")
+                      return
+                    }
+                    const num = Number(raw)
+                    if (!Number.isFinite(num)) return
+                    const capped = totalAmount > 0 ? Math.min(Math.max(num, 0), totalAmount) : Math.max(num, 0)
+                    setAdvancePaid(String(capped))
+                  }}
+                />
+              </div>
             </div>
           </>
-        )}
+        ))}
         </fieldset>
 
         {error && <ErrorMessage message={error} />}

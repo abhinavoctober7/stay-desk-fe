@@ -4,6 +4,7 @@ import AadhaarNumberInput from "./AadhaarNumberInput"
 import { TextInput, TextArea, Field } from "./FormControls"
 import DeleteIconButton from "./DeleteIconButton"
 import { CheckIcon } from "./icons"
+import InfoGrid, { InfoItem } from "./InfoGrid"
 
 // Matches Form.jsx's ERROR_CLASS — red border + ring, kept local here since
 // Create Booking is hand-built JSX rather than the config-driven Form system.
@@ -110,76 +111,69 @@ export default function GuestDetailFields({
         </div>
       )}
 
-      {!viewOnly && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field
-            label="Aadhaar Card Scan (Front)"
-            required={required}
-            error={errors.idScanFrontFile}
-            hint={value._hasExistingScan && !value.idScanFrontFile ? "Already on file — scan only to replace it." : undefined}
-          >
-            <AadhaarScanInput
-              label="Upload Front Side"
-              side="front"
-              invalid={Boolean(errors.idScanFrontFile)}
-              onFileChange={(file) => onChange({ idScanFrontFile: file })}
-              onExtracted={onExtracted}
+      {viewOnly ? (
+        <InfoGrid cols={2}>
+          <InfoItem label="Guest Name">{value.name}</InfoItem>
+          <InfoItem label="Phone Number">{value.phone}</InfoItem>
+          <InfoItem label="Aadhaar Number">{value.aadhaarNumber}</InfoItem>
+          <InfoItem label="Address" full>{value.address}</InfoItem>
+        </InfoGrid>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="Aadhaar Card Scan (Front)"
+              required={required}
+              error={errors.idScanFrontFile}
+              hint={value._hasExistingScan && !value.idScanFrontFile ? "Already on file — scan only to replace it." : undefined}
+            >
+              <AadhaarScanInput
+                label="Upload Front Side"
+                side="front"
+                invalid={Boolean(errors.idScanFrontFile)}
+                onFileChange={(file) => onChange({ idScanFrontFile: file })}
+                onExtracted={onExtracted}
+              />
+            </Field>
+            <Field label="Aadhaar Card Scan (Back)" error={errors.idScanBackFile}>
+              <AadhaarScanInput
+                label="Upload Back Side"
+                side="back"
+                invalid={Boolean(errors.idScanBackFile)}
+                onFileChange={(file) => onChange({ idScanBackFile: file })}
+                onExtracted={onExtracted}
+              />
+            </Field>
+          </div>
+          <Field label="Guest Name" required={required} error={errors.name}>
+            <TextInput
+              placeholder="Guest name"
+              value={value.name}
+              className={errors.name ? ERROR_CLASS : ""}
+              onChange={(e) => onChange({ name: e.target.value })}
             />
           </Field>
-          <Field label="Aadhaar Card Scan (Back)" error={errors.idScanBackFile}>
-            <AadhaarScanInput
-              label="Upload Back Side"
-              side="back"
-              invalid={Boolean(errors.idScanBackFile)}
-              onFileChange={(file) => onChange({ idScanBackFile: file })}
-              onExtracted={onExtracted}
+          <Field label="Phone Number" required={required} error={errors.phone}>
+            <PhoneInput value={value.phone} error={Boolean(errors.phone)} onChange={(v) => onChange({ phone: v })} />
+          </Field>
+          <Field label="Aadhaar Number" required={required} error={errors.aadhaarNumber}>
+            <AadhaarNumberInput
+              value={value.aadhaarNumber}
+              className={errors.aadhaarNumber ? ERROR_CLASS : ""}
+              onChange={(v) => onChange({ aadhaarNumber: v })}
             />
           </Field>
-        </div>
+          <Field label="Address" required={required} error={errors.address}>
+            <TextArea
+              rows={2}
+              placeholder="Address"
+              value={value.address}
+              className={errors.address ? ERROR_CLASS : ""}
+              onChange={(e) => onChange({ address: capWords(e.target.value, ADDRESS_MAX_WORDS) })}
+            />
+          </Field>
+        </>
       )}
-      <Field label="Guest Name" required={required && !viewOnly} error={errors.name}>
-        {viewOnly ? (
-          <p className="text-[15px] font-medium text-foreground">{value.name || "—"}</p>
-        ) : (
-          <TextInput
-            placeholder="Guest name"
-            value={value.name}
-            className={errors.name ? ERROR_CLASS : ""}
-            onChange={(e) => onChange({ name: e.target.value })}
-          />
-        )}
-      </Field>
-      <Field label="Phone Number" required={required && !viewOnly} error={errors.phone}>
-        {viewOnly ? (
-          <p className="text-[15px] font-medium text-foreground">{value.phone || "—"}</p>
-        ) : (
-          <PhoneInput value={value.phone} error={Boolean(errors.phone)} onChange={(v) => onChange({ phone: v })} />
-        )}
-      </Field>
-      <Field label="Aadhaar Number" required={required && !viewOnly} error={errors.aadhaarNumber}>
-        {viewOnly ? (
-          <p className="text-[15px] font-medium text-foreground">{value.aadhaarNumber || "—"}</p>
-        ) : (
-          <AadhaarNumberInput
-            value={value.aadhaarNumber}
-            className={errors.aadhaarNumber ? ERROR_CLASS : ""}
-            onChange={(v) => onChange({ aadhaarNumber: v })}
-          />
-        )}
-      </Field>
-      <Field label="Address" required={required && !viewOnly} error={errors.address}>
-        {viewOnly ? (
-          <p className="text-[15px] font-medium text-foreground">{value.address || "—"}</p>
-        ) : (
-          <TextArea
-            rows={2}
-            placeholder="Address"
-            value={value.address}
-            className={errors.address ? ERROR_CLASS : ""}
-            onChange={(e) => onChange({ address: capWords(e.target.value, ADDRESS_MAX_WORDS) })}
-          />
-        )}
-      </Field>
     </div>
   )
 }
