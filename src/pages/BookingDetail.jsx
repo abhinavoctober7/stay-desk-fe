@@ -4,9 +4,7 @@ import Card from "../components/Card"
 import StatusBadge from "../components/StatusBadge"
 import ErrorMessage from "../components/ErrorMessage"
 import SecondaryButton from "../components/SecondaryButton"
-import PrimaryButton from "../components/PrimaryButton"
 import Spinner from "../components/Spinner"
-import DatePicker from "../components/DatePicker"
 import Skeleton from "../components/Skeleton"
 import TransferRoomModal from "../components/TransferRoomModal"
 import CreateReservationModal from "../components/CreateReservationModal"
@@ -17,15 +15,25 @@ import {
   useListRoomsQuery,
   useCancelReservationMutation,
   useMarkNoShowMutation,
-  useChangeCheckoutDateMutation,
 } from "../store/apiSlice"
-import { addDays, toISODate } from "../lib/date"
+import { toISODate } from "../lib/date"
 
 function noop() {}
 
 function formatDateTime(value) {
   if (!value) return null
   return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+}
+
+// Chains every "room_transferred" history entry (each one logged as
+// "Room <old> → Room <new>") into a single oldest-to-newest trail, e.g.
+// "Room 307 → Room 404 → Room 506" after two transfers.
+function buildRoomTransferChain(history) {
+  const transfers = (history ?? []).filter((h) => h.action === "room_transferred" && h.note?.includes("→"))
+  if (transfers.length === 0) return null
+  const chain = [transfers[0].note.split("→")[0].trim()]
+  for (const t of transfers) chain.push(t.note.split("→")[1].trim())
+  return chain.join(" → ")
 }
 
 const PAYMENT_METHOD_OPTIONS = [
@@ -80,11 +88,6 @@ export default function BookingDetail() {
   const [markNoShow, { isLoading: markingNoShow }] = useMarkNoShowMutation()
   const submitting = isCancelSubmitting || markingNoShow
 
-  const [editingCheckout, setEditingCheckout] = useState(false)
-  const [newCheckOutDate, setNewCheckOutDate] = useState("")
-  const [checkoutError, setCheckoutError] = useState("")
-  const [changeCheckoutDate, { isLoading: changingCheckout }] = useChangeCheckoutDateMutation()
-
   if (isLoading) return <BookingDetailSkeleton />
 
   if (isError || !reservation) {
@@ -123,22 +126,11 @@ export default function BookingDetail() {
     }
   }
 
-  const handleChangeCheckout = async () => {
-    setCheckoutError("")
-    if (!newCheckOutDate) return setCheckoutError("Select a checkout date.")
-    try {
-      await changeCheckoutDate({ id: reservation._id, checkOutDate: newCheckOutDate }).unwrap()
-      setEditingCheckout(false)
-      setNewCheckOutDate("")
-    } catch (err) {
-      setCheckoutError(err.message)
-    }
-  }
-
   const charges = reservation.charges ?? []
   const discounts = reservation.discounts ?? []
   const payments = reservation.payments ?? []
   const amountPaid = reservation.advancePaid + payments.reduce((sum, p) => sum + p.amount, 0)
+  const roomTransferChain = buildRoomTransferChain(reservation.history)
 
   return (
     <>
@@ -174,6 +166,11 @@ export default function BookingDetail() {
           {reservation.status === "checked_in" && (
             <div>
               <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Room Status</p>
+              {roomTransferChain && (
+                <p className="mb-2.5 text-xs text-muted">
+                  Transfer history: <span className="font-medium text-foreground">{roomTransferChain}</span>
+                </p>
+              )}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {reservation.rooms.map((room, i) => {
                   const checkedInAt = formatDateTime(room.checkIn?.actualDatetime)
@@ -194,40 +191,6 @@ export default function BookingDetail() {
                   )
                 })}
               </div>
-            </div>
-          )}
-
-          {editingCheckout && (
-            <div className="flex flex-col gap-2 rounded-md border border-border px-3.5 py-3 text-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted">Change Checkout Date</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="w-44">
-                  <DatePicker
-                    value={newCheckOutDate}
-                    onChange={setNewCheckOutDate}
-                    minDateIso={addDays(reservation.checkInDate.slice(0, 10), 1)}
-                  />
-                </div>
-                <SecondaryButton
-                  type="button"
-                  onClick={() => {
-                    setEditingCheckout(false)
-                    setCheckoutError("")
-                  }}
-                  className="!w-auto px-4"
-                >
-                  Cancel
-                </SecondaryButton>
-                <PrimaryButton
-                  type="button"
-                  onClick={handleChangeCheckout}
-                  loading={changingCheckout}
-                  className="!w-auto px-4"
-                >
-                  Update Checkout
-                </PrimaryButton>
-              </div>
-              {checkoutError && <ErrorMessage message={checkoutError} />}
             </div>
           )}
 
@@ -302,24 +265,10 @@ export default function BookingDetail() {
 
           {!cancelling && error && <ErrorMessage message={error} />}
 
-          {(canCancel || canMarkNoShow || reservation.status === "checked_in") && (
+          {(canCancel || canMarkNoShow) && (
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               {!cancelling ? (
                 <div className="flex justify-end gap-3">
-                  {reservation.status === "checked_in" && !editingCheckout && (
-                    <div className="shrink-0">
-                      <SecondaryButton
-                        type="button"
-                        onClick={() => {
-                          setNewCheckOutDate(reservation.checkOutDate.slice(0, 10))
-                          setEditingCheckout(true)
-                        }}
-                        className="px-4"
-                      >
-                        Extend / Early Checkout
-                      </SecondaryButton>
-                    </div>
-                  )}
                   {canMarkNoShow && (
                     <div className="shrink-0">
                       <SecondaryButton type="button" onClick={handleNoShow} loading={markingNoShow} disabled={submitting} className="px-4">

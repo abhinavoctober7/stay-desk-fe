@@ -15,7 +15,8 @@ import { toISODate } from "../lib/date"
 // which is already in the past for a checked-in guest) since only
 // remaining nights can actually move. The agreed nightlyRate carries over
 // unchanged even across a room-type change — this is a reassignment, not a
-// re-price.
+// re-price. Triggered per-room from BookingDetail's Room Status card, so
+// `room` is already known going in — no "from room" picker needed here.
 export default function TransferRoomModal({ reservation, room, onClose }) {
   const [toRoomId, setToRoomId] = useState("")
   const [error, setError] = useState("")
