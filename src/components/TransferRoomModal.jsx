@@ -7,14 +7,15 @@ import SecondaryButton from "./SecondaryButton"
 import { useListRoomsForDatesQuery, useTransferRoomMutation } from "../store/apiSlice"
 import { toISODate } from "../lib/date"
 
-// v1 scope (reservation.controller.js transferRoom): same room type only, no
-// pricing change — so candidates are every OTHER active room of this room's
-// exact type. `useListRoomsForDatesQuery` (already built for Create
-// Booking's room picker) marks each one `availableForDates` for free —
-// reused here rather than re-deriving availability client-side. Queried
-// from today onward (not the booking's original check-in date, which is
-// already in the past for a checked-in guest) since only remaining nights
-// can actually move.
+// Room shift — no room-type restriction, any other active room of this
+// property is a valid target. `useListRoomsForDatesQuery` (already built
+// for Create Booking's room picker) marks each one `availableForDates` for
+// free — reused here rather than re-deriving availability client-side.
+// Queried from today onward (not the booking's original check-in date,
+// which is already in the past for a checked-in guest) since only
+// remaining nights can actually move. The agreed nightlyRate carries over
+// unchanged even across a room-type change — this is a reassignment, not a
+// re-price.
 export default function TransferRoomModal({ reservation, room, onClose }) {
   const [toRoomId, setToRoomId] = useState("")
   const [error, setError] = useState("")
@@ -26,14 +27,12 @@ export default function TransferRoomModal({ reservation, room, onClose }) {
   })
   const [transferRoom, { isLoading: transferring }] = useTransferRoomMutation()
 
-  const roomTypeId = room.roomTypeId?._id ?? room.roomTypeId
-  const candidates = (data?.rooms ?? []).filter(
-    (r) => String(r.roomTypeId?._id ?? r.roomTypeId) === String(roomTypeId) && r._id !== room.roomId?._id
-  )
-  const options = candidates.map((r) => ({
-    value: r._id,
-    label: r.availableForDates === false ? `Room ${r.roomNumber} (unavailable)` : `Room ${r.roomNumber}`,
-  }))
+  const candidates = (data?.rooms ?? []).filter((r) => r._id !== room.roomId?._id)
+  const options = candidates.map((r) => {
+    const typeName = r.roomTypeId?.name
+    const label = typeName ? `Room ${r.roomNumber} — ${typeName}` : `Room ${r.roomNumber}`
+    return { value: r._id, label: r.availableForDates === false ? `${label} (unavailable)` : label }
+  })
 
   const handleConfirm = async () => {
     setError("")
@@ -50,13 +49,13 @@ export default function TransferRoomModal({ reservation, room, onClose }) {
     <Modal title={`Transfer Room ${room.roomId?.roomNumber}`} onClose={onClose}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted">
-          Move this guest to a different {room.roomTypeId?.name} room. Only the remaining nights move — nights already stayed keep
-          their history against Room {room.roomId?.roomNumber}.
+          Move this guest to a different room. Only the remaining nights move — nights already stayed keep their history
+          against Room {room.roomId?.roomNumber}. The agreed rate carries over as-is.
         </p>
         {isLoading ? (
           <p className="text-sm text-muted">Loading available rooms…</p>
         ) : options.length === 0 ? (
-          <p className="text-sm text-muted">No other room of this type exists for this property.</p>
+          <p className="text-sm text-muted">No other room exists for this property.</p>
         ) : (
           <Dropdown value={toRoomId} onChange={setToRoomId} options={options} placeholder="Select a room" />
         )}
