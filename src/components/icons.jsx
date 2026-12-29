@@ -319,3 +319,15 @@ export function MoonIcon({ className }) {
     </NavIcon>
   )
 }
+
+// Person with an X — Mark No-Show row action.
+export function UserXIcon({ className }) {
+  return (
+    <NavIcon className={className}>
+      <path d="M16 19v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V19" />
+      <circle cx="9.5" cy="7" r="3.5" />
+      <path d="m17 10 4 4" />
+      <path d="m21 10-4 4" />
+    </NavIcon>
+  )
+}
