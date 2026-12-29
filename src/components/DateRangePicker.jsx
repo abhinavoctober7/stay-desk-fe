@@ -10,7 +10,7 @@ import { toISODate, parseISODate, formatDisplayDate, MONTH_LABELS, WEEKDAY_LABEL
 // before an already-complete range starts a fresh one instead of extending
 // it) and "Single Date" (one click picks that exact day, from and to both
 // set to it, popover closes immediately).
-export default function DateRangePicker({ from, to, onChange, placeholder = "Date range", placement = "bottom", className = "" }) {
+export default function DateRangePicker({ from, to, onChange, placeholder = "Date Select", placement = "bottom", className = "" }) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState("range")
   const [viewDate, setViewDate] = useState(() => parseISODate(from) || new Date())
@@ -140,10 +140,16 @@ export default function DateRangePicker({ from, to, onChange, placeholder = "Dat
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => setMode(opt.key)}
-                  className={`rounded-md py-1.5 transition-colors ${
-                    mode === opt.key ? "bg-accent text-white" : "text-tertiary hover:text-foreground"
-                  }`}
+                  onClick={() => {
+                    // Switching out of Single Date drops its pick — a lone day
+                    // selected there isn't a meaningful range start/end, so
+                    // Range mode should open on a clean slate rather than
+                    // treating that day as an already-chosen endpoint.
+                    if (mode === "single" && opt.key === "range") onChange({ from: "", to: "" })
+                    setMode(opt.key)
+                  }}
+                  className={`rounded-md py-1.5 transition-colors ${mode === opt.key ? "bg-accent text-white" : "text-tertiary hover:text-foreground"
+                    }`}
                 >
                   {opt.label}
                 </button>
@@ -189,13 +195,12 @@ export default function DateRangePicker({ from, to, onChange, placeholder = "Dat
                     key={iso}
                     type="button"
                     onClick={() => handlePick(iso)}
-                    className={`rounded-md py-1.5 text-sm transition-colors ${
-                      isEndpoint
-                        ? "bg-accent text-white"
-                        : inRange
-                          ? "bg-accent/15 text-foreground"
-                          : "text-tertiary hover:bg-foreground/5 hover:text-foreground"
-                    }`}
+                    className={`rounded-md py-1.5 text-sm transition-colors ${isEndpoint
+                      ? "bg-accent text-white"
+                      : inRange
+                        ? "bg-accent/15 text-foreground"
+                        : "text-tertiary hover:bg-foreground/5 hover:text-foreground"
+                      }`}
                   >
                     {day}
                   </button>
