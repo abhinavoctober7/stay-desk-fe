@@ -763,7 +763,9 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
       }
       onClose={onClose}
       scrollResetKey={currentStep}
-      subHeader={<WizardSteps steps={STEP_LABELS} current={currentStep} onStepClick={(step) => setCurrentStep(step)} />}
+      subHeader={
+        viewOnly ? null : <WizardSteps steps={STEP_LABELS} current={currentStep} onStepClick={(step) => setCurrentStep(step)} />
+      }
       footer={
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm leading-tight">
@@ -777,35 +779,38 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
             </p>
           </div>
           <div className="flex shrink-0 gap-3">
-            {currentStep > 1 && (
-              <SecondaryButton type="button" onClick={handleBack} className="!w-auto px-5">
-                Back
-              </SecondaryButton>
-            )}
-            {currentStep < 3 ? (
-              <PrimaryButton
-                type="button"
-                onClick={handleNext}
-                disabled={
-                  !viewOnly &&
-                  currentStep === 1 &&
-                  Boolean(checkInDate) &&
-                  Boolean(checkOutDate) &&
-                  !checkingAvailability &&
-                  availableRoomCount === 0
-                }
-                className="!w-auto px-5"
-              >
-                Next
-              </PrimaryButton>
-            ) : viewOnly ? (
+            {viewOnly ? (
               <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
                 Close
               </SecondaryButton>
             ) : (
-              <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
-                {isEditing ? "Save Changes" : "Create Booking"}
-              </PrimaryButton>
+              <>
+                {currentStep > 1 && (
+                  <SecondaryButton type="button" onClick={handleBack} className="!w-auto px-5">
+                    Back
+                  </SecondaryButton>
+                )}
+                {currentStep < 3 ? (
+                  <PrimaryButton
+                    type="button"
+                    onClick={handleNext}
+                    disabled={
+                      currentStep === 1 &&
+                      Boolean(checkInDate) &&
+                      Boolean(checkOutDate) &&
+                      !checkingAvailability &&
+                      availableRoomCount === 0
+                    }
+                    className="!w-auto px-5"
+                  >
+                    Next
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
+                    {isEditing ? "Save Changes" : "Create Booking"}
+                  </PrimaryButton>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -824,8 +829,11 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
             the browser's default fieldset chrome so it's visually identical
             to the plain div this replaces. */}
         <fieldset disabled={viewOnly} className="flex min-h-[calc(100vh-216px)] min-w-0 flex-col gap-4 border-0 p-0 m-0">
-        {currentStep === 1 && (
+        {(currentStep === 1 || viewOnly) && (
           <>
+            {viewOnly && (
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{STEP_LABELS[0]}</p>
+            )}
             <Field label="Source of Booking" required error={fieldErrors.source}>
               <Dropdown
                 value={source}
@@ -1005,8 +1013,13 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
           </>
         )}
 
-        {currentStep === 2 && (
+        {(currentStep === 2 || viewOnly) && (
           <>
+            {viewOnly && (
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted border-t border-border pt-4">
+                {STEP_LABELS[1]}
+              </p>
+            )}
             <GuestDetailFields
               value={mainGuest}
               errors={fieldErrors.mainGuest}
@@ -1039,8 +1052,8 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
                 {additionalGuestRows.length >= Math.max(adultsCount - 1, 0) && (
                   <p className="text-xs text-muted">
                     {adultsCount - 1 <= 0
-                      ? "Increase Adults in Step 1 to add other guests."
-                      : `Reached the Adults limit set in Step 1 (${adultsCount - 1}).`}
+                      ? `Increase Adults ${viewOnly ? "above" : "in Step 1"} to add other guests.`
+                      : `Reached the Adults limit set ${viewOnly ? "above" : "in Step 1"} (${adultsCount - 1}).`}
                   </p>
                 )}
               </div>
@@ -1085,8 +1098,8 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
                 {childDetails.length >= childrenCount && (
                   <p className="text-xs text-muted">
                     {childrenCount <= 0
-                      ? "Increase Children in Step 1 to add children."
-                      : `Reached the Children limit set in Step 1 (${childrenCount}).`}
+                      ? `Increase Children ${viewOnly ? "above" : "in Step 1"} to add children.`
+                      : `Reached the Children limit set ${viewOnly ? "above" : "in Step 1"} (${childrenCount}).`}
                   </p>
                 )}
               </div>
@@ -1094,8 +1107,13 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
           </>
         )}
 
-        {currentStep === 3 && (
+        {(currentStep === 3 || viewOnly) && (
           <>
+            {viewOnly && (
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted border-t border-border pt-4">
+                {STEP_LABELS[2]}
+              </p>
+            )}
             <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
 
             {nights > 0 && (
