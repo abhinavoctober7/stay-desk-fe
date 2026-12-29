@@ -39,7 +39,7 @@ function NavRow({ href, label, Icon, collapsed }) {
       className={({ isActive }) =>
         `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-base transition-colors ${collapsed ? "justify-center" : ""} ${
           isActive
-            ? "font-medium text-foreground hover:bg-border-strong"
+            ? "bg-border-strong font-medium text-foreground"
             : "text-tertiary hover:bg-nav-surface hover:text-foreground"
         }`
       }
