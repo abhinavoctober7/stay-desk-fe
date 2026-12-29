@@ -171,25 +171,19 @@ export default function BookingDetail() {
                   Transfer history: <span className="font-medium text-foreground">{roomTransferChain}</span>
                 </p>
               )}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {reservation.rooms.map((room, i) => {
-                  const checkedInAt = formatDateTime(room.checkIn?.actualDatetime)
-                  return (
-                    <div key={i} className="rounded-md border border-border px-3.5 py-2.5 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-foreground">Room {room.roomId?.roomNumber}</span>
-                        {checkedInAt && <span className="text-xs text-muted">Checked in {checkedInAt}</span>}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setTransferringRoom(room)}
-                        className="mt-1.5 text-xs font-medium text-accent hover:text-accent-hover"
-                      >
-                        Transfer Room
-                      </button>
-                    </div>
-                  )
-                })}
+              <div className="grid grid-cols-1 gap-2.5">
+                {reservation.rooms.map((room, i) => (
+                  <div key={i} className="rounded-md border border-border px-3.5 py-2.5 text-sm">
+                    <span className="font-medium text-foreground">Room {room.roomId?.roomNumber}</span>
+                    <button
+                      type="button"
+                      onClick={() => setTransferringRoom(room)}
+                      className="mt-1.5 block text-xs font-medium text-accent hover:text-accent-hover"
+                    >
+                      Transfer Room
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           )}
