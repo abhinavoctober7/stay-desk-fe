@@ -1,25 +1,15 @@
 import DataTable from "./DataTable"
 import StatusBadge from "./StatusBadge"
-import ActionBadgeButton from "./ActionBadgeButton"
 import PlainIconButton from "./PlainIconButton"
-import { PencilIcon, EyeIcon, CloseIcon, UserXIcon } from "./icons"
-import { formatDisplayDate, nightsBetween, toISODate } from "../lib/date"
+import { PencilIcon, EyeIcon } from "./icons"
+import { formatDisplayDate, nightsBetween } from "../lib/date"
 
 // Dense spreadsheet-style list — a deliberately different shape from the
 // stacked-card layout it replaces, for scanning many bookings at once
 // (PRD.md §4.4 "Search and filter reservations"). One <table> for every
 // status tab; sorting/grouping by date is left to the column itself rather
 // than a separate heading per day.
-export default function ReservationsTable({
-  reservations,
-  onRowClick,
-  onEdit,
-  onView,
-  onCancel,
-  onNoShow,
-  onTransferRoom,
-}) {
-  const todayIso = toISODate(new Date())
+export default function ReservationsTable({ reservations, onRowClick, onEdit, onView }) {
   const columns = [
     {
       key: "guest",
@@ -86,45 +76,14 @@ export default function ReservationsTable({
       key: "actions",
       label: "Actions",
       align: "right",
-      render: (r) => {
-        const canCancel = r.status === "confirmed"
-        const canMarkNoShow = r.status === "confirmed" && r.checkInDate?.slice(0, 10) < todayIso
-        const canTransferRoom = r.status === "checked_in" && r.rooms.length === 1
-        return (
-          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-            {onEdit && r.status === "confirmed" && (
-              <PlainIconButton icon={PencilIcon} label="Edit booking" onClick={() => onEdit(r)} />
-            )}
-            {onView && <PlainIconButton icon={EyeIcon} label="View booking" onClick={() => onView(r)} />}
-            {onCancel && canCancel && (
-              <ActionBadgeButton
-                label="Cancel"
-                Icon={CloseIcon}
-                tone="danger"
-                title="Cancel booking"
-                onClick={() => onCancel(r)}
-              />
-            )}
-            {onNoShow && canMarkNoShow && (
-              <ActionBadgeButton
-                label="No-Show"
-                Icon={UserXIcon}
-                tone="warning"
-                title="Mark no-show"
-                onClick={() => onNoShow(r)}
-              />
-            )}
-            {onTransferRoom && canTransferRoom && (
-              <ActionBadgeButton
-                label="Transfer Room"
-                tone="accent"
-                title="Transfer room"
-                onClick={() => onTransferRoom(r)}
-              />
-            )}
-          </div>
-        )
-      },
+      render: (r) => (
+        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {onEdit && r.status === "confirmed" && (
+            <PlainIconButton icon={PencilIcon} label="Edit booking" onClick={() => onEdit(r)} />
+          )}
+          {onView && <PlainIconButton icon={EyeIcon} label="View booking" onClick={() => onView(r)} />}
+        </div>
+      ),
     },
   ]
 

@@ -9,15 +9,8 @@ import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
 import ReservationsTable from "../components/ReservationsTable"
 import CreateReservationModal from "../components/CreateReservationModal"
-import ConfirmDialog from "../components/ConfirmDialog"
-import TransferRoomModal from "../components/TransferRoomModal"
 import Skeleton from "../components/Skeleton"
-import {
-  useListReservationsQuery,
-  useListRoomsQuery,
-  useCancelReservationMutation,
-  useMarkNoShowMutation,
-} from "../store/apiSlice"
+import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 
 // Rows per backend page — same contract on every paginated list endpoint
@@ -73,33 +66,6 @@ export default function Reservations() {
 
   const [showCreate, setShowCreate] = useState(false)
   const [editingReservation, setEditingReservation] = useState(null)
-  const [cancellingReservation, setCancellingReservation] = useState(null)
-  const [noShowReservation, setNoShowReservation] = useState(null)
-  const [transferringReservation, setTransferringReservation] = useState(null)
-
-  const [cancelReservation, { isLoading: cancelling }] = useCancelReservationMutation()
-  const [markNoShow, { isLoading: markingNoShow }] = useMarkNoShowMutation()
-
-  // Both mutations' errors already surface via the global toast middleware
-  // (store/toastMiddleware.js) — no local error state needed, the dialog
-  // just stays open on failure so the user can retry.
-  const handleConfirmCancel = async () => {
-    try {
-      await cancelReservation({ id: cancellingReservation._id, reason: null }).unwrap()
-      setCancellingReservation(null)
-    } catch {
-      // toasted globally
-    }
-  }
-
-  const handleConfirmNoShow = async () => {
-    try {
-      await markNoShow(noShowReservation._id).unwrap()
-      setNoShowReservation(null)
-    } catch {
-      // toasted globally
-    }
-  }
 
   // Changing tab/search/date range invalidates whatever page you were on —
   // e.g. page 3 of "All" is probably out of range once a date filter narrows
@@ -206,9 +172,6 @@ export default function Reservations() {
             onRowClick={(r) => navigate(`/reservations/${r._id}`)}
             onEdit={setEditingReservation}
             onView={(r) => navigate(`/reservations/${r._id}`)}
-            onCancel={setCancellingReservation}
-            onNoShow={setNoShowReservation}
-            onTransferRoom={setTransferringReservation}
           />
         )}
       </Card>
@@ -229,37 +192,6 @@ export default function Reservations() {
           reservation={editingReservation}
           onClose={() => setEditingReservation(null)}
           onCreated={() => setEditingReservation(null)}
-        />
-      )}
-
-      {cancellingReservation && (
-        <ConfirmDialog
-          title="Cancel booking?"
-          message={`Cancel ${cancellingReservation.reservationCode} for ${cancellingReservation.guestId?.name ?? "this guest"}? This can't be undone.`}
-          confirmLabel="Cancel Booking"
-          loading={cancelling}
-          onConfirm={handleConfirmCancel}
-          onCancel={() => setCancellingReservation(null)}
-        />
-      )}
-
-      {noShowReservation && (
-        <ConfirmDialog
-          title="Mark as no-show?"
-          message={`Mark ${noShowReservation.reservationCode} for ${noShowReservation.guestId?.name ?? "this guest"} as a no-show?`}
-          confirmLabel="Mark No-Show"
-          danger={false}
-          loading={markingNoShow}
-          onConfirm={handleConfirmNoShow}
-          onCancel={() => setNoShowReservation(null)}
-        />
-      )}
-
-      {transferringReservation && (
-        <TransferRoomModal
-          reservation={transferringReservation}
-          room={transferringReservation.rooms[0]}
-          onClose={() => setTransferringReservation(null)}
         />
       )}
     </>
