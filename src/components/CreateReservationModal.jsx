@@ -1129,7 +1129,13 @@ export default function CreateReservationModal({
               <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
             )}
 
-            {nights > 0 && (
+            {/* Skipped entirely in viewOnly — this is a live recompute from
+                room rate × nights for Create/Edit's in-progress pricing
+                preview, so it can drift from the actual persisted totals
+                once a booking has charges/discounts/payments on it
+                (BookingDetail's own Payment Summary ledger is the
+                authoritative source for an already-persisted booking). */}
+            {!viewOnly && nights > 0 && (
               <div className="flex flex-col gap-3 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
                 {roomBreakdown.length > 1 && roomBreakdown.map((room) => (
                   <div key={room.id} className="flex flex-col gap-1 border-b border-border pb-3 last:border-b-0 last:pb-0">
