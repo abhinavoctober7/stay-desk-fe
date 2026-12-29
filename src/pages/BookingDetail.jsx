@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useParams, useLocation } from "react-router-dom"
 import Card from "../components/Card"
 import StatusBadge from "../components/StatusBadge"
 import ErrorMessage from "../components/ErrorMessage"
@@ -17,8 +17,6 @@ import {
   useMarkNoShowMutation,
 } from "../store/apiSlice"
 import { toISODate } from "../lib/date"
-
-function noop() {}
 
 function formatDateTime(value) {
   if (!value) return null
@@ -72,14 +70,21 @@ function BookingDetailSkeleton() {
 // plumbing needed.
 export default function BookingDetail() {
   const { id } = useParams()
+  const location = useLocation()
   const { data, isLoading, isError } = useGetReservationQuery(id)
   const reservation = data?.reservation
-  // Feeds the embedded read-only Dates/Rooms/Occupancy + Guests + Payment
-  // sections below (CreateReservationModal in viewOnly+embedded mode) — same
-  // full property room list Create/Edit Booking already use.
+  // Feeds the embedded Dates/Rooms/Occupancy + Guests + Payment sections
+  // below (CreateReservationModal in embedded mode, viewOnly or not
+  // depending on `isEditing`) — same full property room list Create/Edit
+  // Booking already use.
   const { data: roomsData } = useListRoomsQuery(reservation?.propertyId, { skip: !reservation?.propertyId })
   const rooms = roomsData?.rooms ?? []
 
+  // The Bookings list's Edit icon navigates here with `state: { edit: true }`
+  // so it lands already in edit mode — same page View uses, just editable,
+  // rather than popping a separate Drawer wizard. Read once; after that this
+  // is plain in-page state toggled by the Edit/Cancel buttons below.
+  const [isEditing, setIsEditing] = useState(() => Boolean(location.state?.edit))
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState("")
   const [error, setError] = useState("")
@@ -147,23 +152,32 @@ export default function BookingDetail() {
                 {[reservation.guestId?.phone, reservation.guestId?.email].filter(Boolean).join(" · ") || "No contact details"}
               </p>
             </div>
-            <StatusBadge status={reservation.status} />
+            <div className="flex shrink-0 items-center gap-3">
+              <StatusBadge status={reservation.status} />
+              {!isEditing && reservation.status === "confirmed" && (
+                <SecondaryButton type="button" onClick={() => setIsEditing(true)} className="!w-auto px-4">
+                  Edit Booking
+                </SecondaryButton>
+              )}
+            </div>
           </div>
 
           {/* Same Dates/Rooms & Occupancy, Guests, and Payment-config sections
-              Create/Edit Booking show — reused as-is (embedded, read-only)
-              rather than re-describing that data in a different layout. */}
+              Create/Edit Booking show — reused as-is (embedded) rather than
+              re-describing that data in a different layout. `isEditing` just
+              flips `viewOnly` — same page, same component, real inputs
+              instead of plain text while editing. */}
           <CreateReservationModal
             reservation={reservation}
             rooms={rooms}
             propertyId={reservation.propertyId}
-            viewOnly
+            viewOnly={!isEditing}
             embedded
-            onClose={noop}
-            onCreated={noop}
+            onClose={() => setIsEditing(false)}
+            onCreated={() => setIsEditing(false)}
           />
 
-          {reservation.status === "checked_in" && (
+          {!isEditing && reservation.status === "checked_in" && (
             <div>
               <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Room Status</p>
               {roomTransferChain && (
@@ -184,6 +198,7 @@ export default function BookingDetail() {
             </div>
           )}
 
+          {!isEditing && (
           <div className="flex flex-col gap-1.5 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
             <p className="mb-0.5 text-xs font-medium uppercase tracking-wide text-muted">Payment Summary</p>
 
@@ -248,14 +263,15 @@ export default function BookingDetail() {
               </div>
             )}
           </div>
+          )}
 
-          {reservation.status === "cancelled" && reservation.cancellationReason && (
+          {!isEditing && reservation.status === "cancelled" && reservation.cancellationReason && (
             <p className="text-sm text-danger">Cancelled: {reservation.cancellationReason}</p>
           )}
 
-          {!cancelling && error && <ErrorMessage message={error} />}
+          {!isEditing && !cancelling && error && <ErrorMessage message={error} />}
 
-          {(canCancel || canMarkNoShow) && (
+          {!isEditing && (canCancel || canMarkNoShow) && (
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               {!cancelling ? (
                 <div className="flex justify-end gap-3">

@@ -785,7 +785,7 @@ export default function CreateReservationModal({
           disabled={viewOnly}
           className={`flex min-w-0 flex-col gap-4 border-0 p-0 m-0 ${embedded ? "" : "min-h-[calc(100vh-216px)]"}`}
         >
-        {(currentStep === 1 || viewOnly) && (viewOnly ? (
+        {(currentStep === 1 || viewOnly || embedded) && (viewOnly ? (
           <>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{STEP_LABELS[0]}</p>
             <InfoGrid>
@@ -815,6 +815,9 @@ export default function CreateReservationModal({
           </>
         ) : (
           <>
+            {embedded && (
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{STEP_LABELS[0]}</p>
+            )}
             <Field label="Source of Booking" required error={fieldErrors.source}>
               <Dropdown
                 value={source}
@@ -994,9 +997,9 @@ export default function CreateReservationModal({
           </>
         ))}
 
-        {(currentStep === 2 || viewOnly) && (
+        {(currentStep === 2 || viewOnly || embedded) && (
           <>
-            {viewOnly && (
+            {embedded && (
               <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted border-t border-border pt-4">
                 {STEP_LABELS[1]}
               </p>
@@ -1038,8 +1041,8 @@ export default function CreateReservationModal({
                 {!viewOnly && additionalGuestRows.length >= Math.max(adultsCount - 1, 0) && (
                   <p className="text-xs text-muted">
                     {adultsCount - 1 <= 0
-                      ? "Increase Adults in Step 1 to add other guests."
-                      : `Reached the Adults limit set in Step 1 (${adultsCount - 1}).`}
+                      ? `Increase Adults ${embedded ? "above" : "in Step 1"} to add other guests.`
+                      : `Reached the Adults limit set ${embedded ? "above" : "in Step 1"} (${adultsCount - 1}).`}
                   </p>
                 )}
               </div>
@@ -1093,8 +1096,8 @@ export default function CreateReservationModal({
                 {!viewOnly && childDetails.length >= childrenCount && (
                   <p className="text-xs text-muted">
                     {childrenCount <= 0
-                      ? "Increase Children in Step 1 to add children."
-                      : `Reached the Children limit set in Step 1 (${childrenCount}).`}
+                      ? `Increase Children ${embedded ? "above" : "in Step 1"} to add children.`
+                      : `Reached the Children limit set ${embedded ? "above" : "in Step 1"} (${childrenCount}).`}
                   </p>
                 )}
               </div>
@@ -1103,7 +1106,7 @@ export default function CreateReservationModal({
           </>
         )}
 
-        {(currentStep === 3 || viewOnly) && (viewOnly ? (
+        {(currentStep === 3 || viewOnly || embedded) && (viewOnly ? (
           <>
             <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted border-t border-border pt-4">
               {STEP_LABELS[2]}
@@ -1115,6 +1118,11 @@ export default function CreateReservationModal({
           </>
         ) : (
           <>
+            {embedded && (
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted border-t border-border pt-4">
+                {STEP_LABELS[2]}
+              </p>
+            )}
             <Toggle label="Tax Inclusive" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
 
             {nights > 0 && (
@@ -1203,7 +1211,71 @@ export default function CreateReservationModal({
       </div>
   )
 
-  if (embedded) return infoSections
+  // Embedded + editable (BookingDetail's in-page Edit, as opposed to its
+  // read-only embed): no Drawer/WizardSteps chrome, every section is
+  // already shown at once (gated by `embedded` above, not `currentStep`),
+  // so there's no Next/Back — just one Save action and the same due-amount
+  // summary the Drawer's footer would otherwise show.
+  if (embedded) {
+    return (
+      <>
+        {infoSections}
+        {!viewOnly && (
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+            <div className="text-sm leading-tight">
+              <p className="font-semibold text-foreground">
+                ₹{balanceDue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}{" "}
+                <span className="font-normal text-muted">(Due)</span>
+              </p>
+              <p className="text-xs text-muted">
+                of ₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} (inc. ₹
+                {taxAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} tax)
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-3">
+              <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
+                Cancel
+              </SecondaryButton>
+              <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
+                Save Changes
+              </PrimaryButton>
+            </div>
+          </div>
+        )}
+
+        {pendingRemoveGuestId != null && (
+          <ConfirmDialog
+            title="Remove guest?"
+            message="Remove this guest from the booking?"
+            confirmLabel="Remove"
+            onCancel={() => setPendingRemoveGuestId(null)}
+            onConfirm={() => {
+              setAdditionalGuestRows((rows) => rows.filter((row) => row.id !== pendingRemoveGuestId))
+              setFieldErrors((prev) => {
+                if (!prev.guests[pendingRemoveGuestId]) return prev
+                const { [pendingRemoveGuestId]: _removed, ...rest } = prev.guests
+                return { ...prev, guests: rest }
+              })
+              setPendingRemoveGuestId(null)
+            }}
+          />
+        )}
+
+        {pendingAdultsCount != null && (
+          <ConfirmDialog
+            title="Reduce guest count?"
+            message="This removes the details already entered for the extra guest(s). Continue?"
+            confirmLabel="Remove"
+            onCancel={() => setPendingAdultsCount(null)}
+            onConfirm={() => {
+              applyAdultsCount(pendingAdultsCount)
+              setPendingAdultsCount(null)
+            }}
+          />
+        )}
+      </>
+    )
+  }
 
   return (
     <Drawer
