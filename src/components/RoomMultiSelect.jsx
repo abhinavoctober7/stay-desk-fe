@@ -13,17 +13,26 @@ const ROOM_CARD_TONES = {
 }
 
 // Create Booking's room picker, shown inline rather than behind a dropdown —
-// every bookable room is visible at a glance. Clicking a tile toggles its
-// selection (a genuine multi-select, not one room at a time); the caller
-// keeps one entry per selected room for its own nightly rate/pricing.
+// every available room is visible at a glance. Rooms that are booked for
+// the dates, dirty, occupied, or in maintenance are hidden entirely rather
+// than shown-but-disabled — unless already selected (so toggling a pick
+// off never disappears out from under you if its status changes after
+// selection, e.g. mid-edit). Clicking a tile toggles its selection (a
+// genuine multi-select, not one room at a time); the caller keeps one
+// entry per selected room for its own nightly rate/pricing.
 export default function RoomMultiSelect({ rooms, selectedRoomIds, onToggle }) {
+  const visibleRooms = rooms.filter((room) => {
+    const bookable = room.housekeepingStatus === "available" && room.availableForDates !== false
+    return bookable || selectedRoomIds.includes(room._id)
+  })
+
   return (
     <div className="flex flex-col gap-2.5">
-      {rooms.length === 0 ? (
-        <p className="px-3 py-4 text-center text-sm text-muted">No rooms.</p>
+      {visibleRooms.length === 0 ? (
+        <p className="px-3 py-4 text-center text-sm text-muted">No rooms available.</p>
       ) : (
         <div className="grid max-h-64 grid-cols-5 gap-1.5 overflow-y-auto rounded-md border border-border p-1.5 sm:grid-cols-7">
-          {rooms.map((room) => {
+          {visibleRooms.map((room) => {
             const isSelected = selectedRoomIds.includes(room._id)
             const bookedForDates = room.availableForDates === false
             const bookable = room.housekeepingStatus === "available" && !bookedForDates
