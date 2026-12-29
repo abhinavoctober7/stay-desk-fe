@@ -92,6 +92,7 @@ export default function GuestDetailFields({
   onRemove,
   required = true,
   isReturningGuest = false,
+  viewOnly = false,
 }) {
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-3.5">
@@ -109,57 +110,75 @@ export default function GuestDetailFields({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field
-          label="Aadhaar Card Scan (Front)"
-          required={required}
-          error={errors.idScanFrontFile}
-          hint={value._hasExistingScan && !value.idScanFrontFile ? "Already on file — scan only to replace it." : undefined}
-        >
-          <AadhaarScanInput
-            label="Upload Front Side"
-            side="front"
-            invalid={Boolean(errors.idScanFrontFile)}
-            onFileChange={(file) => onChange({ idScanFrontFile: file })}
-            onExtracted={onExtracted}
+      {!viewOnly && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="Aadhaar Card Scan (Front)"
+            required={required}
+            error={errors.idScanFrontFile}
+            hint={value._hasExistingScan && !value.idScanFrontFile ? "Already on file — scan only to replace it." : undefined}
+          >
+            <AadhaarScanInput
+              label="Upload Front Side"
+              side="front"
+              invalid={Boolean(errors.idScanFrontFile)}
+              onFileChange={(file) => onChange({ idScanFrontFile: file })}
+              onExtracted={onExtracted}
+            />
+          </Field>
+          <Field label="Aadhaar Card Scan (Back)" error={errors.idScanBackFile}>
+            <AadhaarScanInput
+              label="Upload Back Side"
+              side="back"
+              invalid={Boolean(errors.idScanBackFile)}
+              onFileChange={(file) => onChange({ idScanBackFile: file })}
+              onExtracted={onExtracted}
+            />
+          </Field>
+        </div>
+      )}
+      <Field label="Guest Name" required={required && !viewOnly} error={errors.name}>
+        {viewOnly ? (
+          <p className="text-[15px] font-medium text-foreground">{value.name || "—"}</p>
+        ) : (
+          <TextInput
+            placeholder="Guest name"
+            value={value.name}
+            className={errors.name ? ERROR_CLASS : ""}
+            onChange={(e) => onChange({ name: e.target.value })}
           />
-        </Field>
-        <Field label="Aadhaar Card Scan (Back)" error={errors.idScanBackFile}>
-          <AadhaarScanInput
-            label="Upload Back Side"
-            side="back"
-            invalid={Boolean(errors.idScanBackFile)}
-            onFileChange={(file) => onChange({ idScanBackFile: file })}
-            onExtracted={onExtracted}
+        )}
+      </Field>
+      <Field label="Phone Number" required={required && !viewOnly} error={errors.phone}>
+        {viewOnly ? (
+          <p className="text-[15px] font-medium text-foreground">{value.phone || "—"}</p>
+        ) : (
+          <PhoneInput value={value.phone} error={Boolean(errors.phone)} onChange={(v) => onChange({ phone: v })} />
+        )}
+      </Field>
+      <Field label="Aadhaar Number" required={required && !viewOnly} error={errors.aadhaarNumber}>
+        {viewOnly ? (
+          <p className="text-[15px] font-medium text-foreground">{value.aadhaarNumber || "—"}</p>
+        ) : (
+          <AadhaarNumberInput
+            value={value.aadhaarNumber}
+            className={errors.aadhaarNumber ? ERROR_CLASS : ""}
+            onChange={(v) => onChange({ aadhaarNumber: v })}
           />
-        </Field>
-      </div>
-      <Field label="Guest Name" required={required} error={errors.name}>
-        <TextInput
-          placeholder="Guest name"
-          value={value.name}
-          className={errors.name ? ERROR_CLASS : ""}
-          onChange={(e) => onChange({ name: e.target.value })}
-        />
+        )}
       </Field>
-      <Field label="Phone Number" required={required} error={errors.phone}>
-        <PhoneInput value={value.phone} error={Boolean(errors.phone)} onChange={(v) => onChange({ phone: v })} />
-      </Field>
-      <Field label="Aadhaar Number" required={required} error={errors.aadhaarNumber}>
-        <AadhaarNumberInput
-          value={value.aadhaarNumber}
-          className={errors.aadhaarNumber ? ERROR_CLASS : ""}
-          onChange={(v) => onChange({ aadhaarNumber: v })}
-        />
-      </Field>
-      <Field label="Address" required={required} error={errors.address}>
-        <TextArea
-          rows={2}
-          placeholder="Address"
-          value={value.address}
-          className={errors.address ? ERROR_CLASS : ""}
-          onChange={(e) => onChange({ address: capWords(e.target.value, ADDRESS_MAX_WORDS) })}
-        />
+      <Field label="Address" required={required && !viewOnly} error={errors.address}>
+        {viewOnly ? (
+          <p className="text-[15px] font-medium text-foreground">{value.address || "—"}</p>
+        ) : (
+          <TextArea
+            rows={2}
+            placeholder="Address"
+            value={value.address}
+            className={errors.address ? ERROR_CLASS : ""}
+            onChange={(e) => onChange({ address: capWords(e.target.value, ADDRESS_MAX_WORDS) })}
+          />
+        )}
       </Field>
     </div>
   )
