@@ -17,8 +17,6 @@ import {
   useListRoomsQuery,
   useCancelReservationMutation,
   useMarkNoShowMutation,
-  useCheckInReservationMutation,
-  useCheckOutReservationMutation,
   useChangeCheckoutDateMutation,
 } from "../store/apiSlice"
 import { addDays } from "../lib/date"
@@ -80,9 +78,7 @@ export default function BookingDetail() {
   const [transferringRoom, setTransferringRoom] = useState(null)
   const [cancelReservation, { isLoading: isCancelSubmitting }] = useCancelReservationMutation()
   const [markNoShow, { isLoading: markingNoShow }] = useMarkNoShowMutation()
-  const [checkInReservation, { isLoading: checkingIn }] = useCheckInReservationMutation()
-  const [checkOutReservation, { isLoading: checkingOut }] = useCheckOutReservationMutation()
-  const submitting = isCancelSubmitting || markingNoShow || checkingIn || checkingOut
+  const submitting = isCancelSubmitting || markingNoShow
 
   const [editingCheckout, setEditingCheckout] = useState(false)
   const [newCheckOutDate, setNewCheckOutDate] = useState("")
@@ -106,8 +102,6 @@ export default function BookingDetail() {
 
   const canCancel = reservation.status === "confirmed"
   const canMarkNoShow = reservation.status === "confirmed"
-  const canCheckIn = reservation.status === "confirmed"
-  const canCheckOut = reservation.status === "checked_in"
 
   const handleNoShow = async () => {
     setError("")
@@ -124,24 +118,6 @@ export default function BookingDetail() {
       await cancelReservation({ id: reservation._id, reason: reason.trim() || null }).unwrap()
       setCancelling(false)
       setReason("")
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
-  const handleCheckIn = async () => {
-    setError("")
-    try {
-      await checkInReservation(reservation._id).unwrap()
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
-  const handleCheckOut = async () => {
-    setError("")
-    try {
-      await checkOutReservation(reservation._id).unwrap()
     } catch (err) {
       setError(err.message)
     }
@@ -326,30 +302,10 @@ export default function BookingDetail() {
 
           {!cancelling && error && <ErrorMessage message={error} />}
 
-          {(canCheckIn || canCheckOut || canCancel || canMarkNoShow) && (
+          {(canCancel || canMarkNoShow || reservation.status === "checked_in") && (
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               {!cancelling ? (
-                <div className="flex gap-3">
-                  {canCheckIn && (
-                    <button
-                      type="button"
-                      onClick={handleCheckIn}
-                      disabled={submitting}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-8"
-                    >
-                      {submitting ? <Spinner className="h-5 w-5" /> : "Check In"}
-                    </button>
-                  )}
-                  {canCheckOut && (
-                    <button
-                      type="button"
-                      onClick={handleCheckOut}
-                      disabled={submitting}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-8"
-                    >
-                      {submitting ? <Spinner className="h-5 w-5" /> : "Check Out"}
-                    </button>
-                  )}
+                <div className="flex justify-end gap-3">
                   {reservation.status === "checked_in" && !editingCheckout && (
                     <div className="shrink-0">
                       <SecondaryButton
@@ -388,7 +344,7 @@ export default function BookingDetail() {
                     onChange={(e) => setReason(e.target.value)}
                   />
                   {error && <ErrorMessage message={error} />}
-                  <div className="flex gap-3">
+                  <div className="flex justify-end gap-3">
                     <SecondaryButton type="button" onClick={() => setCancelling(false)} className="!w-auto px-4">
                       Back
                     </SecondaryButton>
