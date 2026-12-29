@@ -105,7 +105,22 @@ function emptyFieldErrors() {
 // `reservation` (optional) — Edit Booking: same wizard, pre-filled from an
 // existing confirmed reservation, submitting via updateReservation instead
 // of createReservation. Every other prop/behavior is shared with Create.
-export default function CreateReservationModal({ propertyId, rooms, reservation, viewOnly = false, onCreated, onClose }) {
+// `embedded` — BookingDetail.jsx's own read-only info section reuses this
+// component's entire viewOnly render (same Source/Dates/Rooms/Occupancy,
+// Guests, Payment sections, same component instances) rather than
+// duplicating that markup, just inline on the page instead of inside a
+// Drawer — BookingDetail supplies its own heading/back-link and its own
+// action buttons/ledger below. Always paired with `viewOnly`; there's no
+// embedded Create/Edit.
+export default function CreateReservationModal({
+  propertyId,
+  rooms,
+  reservation,
+  viewOnly = false,
+  embedded = false,
+  onCreated,
+  onClose,
+}) {
   const isEditing = Boolean(reservation) && !viewOnly
   const dispatch = useDispatch()
 
@@ -752,70 +767,7 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
     }
   }
 
-  return (
-    <Drawer
-      title={
-        viewOnly
-          ? `Booking Details — ${reservation.reservationCode}`
-          : isEditing
-            ? `Edit Booking — ${reservation.reservationCode}`
-            : "New Booking"
-      }
-      onClose={onClose}
-      scrollResetKey={currentStep}
-      subHeader={
-        viewOnly ? null : <WizardSteps steps={STEP_LABELS} current={currentStep} onStepClick={(step) => setCurrentStep(step)} />
-      }
-      footer={
-        <div className="flex items-center justify-between gap-3">
-          <div className="text-sm leading-tight">
-            <p className="font-semibold text-foreground">
-              ₹{balanceDue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}{" "}
-              <span className="font-normal text-muted">(Due)</span>
-            </p>
-            <p className="text-xs text-muted">
-              of ₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} (inc. ₹
-              {taxAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} tax)
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-3">
-            {viewOnly ? (
-              <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
-                Close
-              </SecondaryButton>
-            ) : (
-              <>
-                {currentStep > 1 && (
-                  <SecondaryButton type="button" onClick={handleBack} className="!w-auto px-5">
-                    Back
-                  </SecondaryButton>
-                )}
-                {currentStep < 3 ? (
-                  <PrimaryButton
-                    type="button"
-                    onClick={handleNext}
-                    disabled={
-                      currentStep === 1 &&
-                      Boolean(checkInDate) &&
-                      Boolean(checkOutDate) &&
-                      !checkingAvailability &&
-                      availableRoomCount === 0
-                    }
-                    className="!w-auto px-5"
-                  >
-                    Next
-                  </PrimaryButton>
-                ) : (
-                  <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
-                    {isEditing ? "Save Changes" : "Create Booking"}
-                  </PrimaryButton>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      }
-    >
+  const infoSections = (
       <div className="flex flex-col gap-4">
         {/* Ties to the drawer's own full-viewport height (minus header/
             footer/padding) rather than a flat pixel value — a flat value tall
@@ -828,7 +780,10 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
             in all 3 steps individually. `border-0 p-0 m-0 min-w-0` strips
             the browser's default fieldset chrome so it's visually identical
             to the plain div this replaces. */}
-        <fieldset disabled={viewOnly} className="flex min-h-[calc(100vh-216px)] min-w-0 flex-col gap-4 border-0 p-0 m-0">
+        <fieldset
+          disabled={viewOnly}
+          className={`flex min-w-0 flex-col gap-4 border-0 p-0 m-0 ${embedded ? "" : "min-h-[calc(100vh-216px)]"}`}
+        >
         {(currentStep === 1 || viewOnly) && (
           <>
             {viewOnly && (
@@ -1200,6 +1155,75 @@ export default function CreateReservationModal({ propertyId, rooms, reservation,
 
         {error && <ErrorMessage message={error} />}
       </div>
+  )
+
+  if (embedded) return infoSections
+
+  return (
+    <Drawer
+      title={
+        viewOnly
+          ? `Booking Details — ${reservation.reservationCode}`
+          : isEditing
+            ? `Edit Booking — ${reservation.reservationCode}`
+            : "New Booking"
+      }
+      onClose={onClose}
+      scrollResetKey={currentStep}
+      subHeader={
+        viewOnly ? null : <WizardSteps steps={STEP_LABELS} current={currentStep} onStepClick={(step) => setCurrentStep(step)} />
+      }
+      footer={
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-sm leading-tight">
+            <p className="font-semibold text-foreground">
+              ₹{balanceDue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}{" "}
+              <span className="font-normal text-muted">(Due)</span>
+            </p>
+            <p className="text-xs text-muted">
+              of ₹{totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} (inc. ₹
+              {taxAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} tax)
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-3">
+            {viewOnly ? (
+              <SecondaryButton type="button" onClick={onClose} className="!w-auto px-5">
+                Close
+              </SecondaryButton>
+            ) : (
+              <>
+                {currentStep > 1 && (
+                  <SecondaryButton type="button" onClick={handleBack} className="!w-auto px-5">
+                    Back
+                  </SecondaryButton>
+                )}
+                {currentStep < 3 ? (
+                  <PrimaryButton
+                    type="button"
+                    onClick={handleNext}
+                    disabled={
+                      currentStep === 1 &&
+                      Boolean(checkInDate) &&
+                      Boolean(checkOutDate) &&
+                      !checkingAvailability &&
+                      availableRoomCount === 0
+                    }
+                    className="!w-auto px-5"
+                  >
+                    Next
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton type="button" onClick={handleSubmit} loading={submitting} className="!w-auto px-5">
+                    {isEditing ? "Save Changes" : "Create Booking"}
+                  </PrimaryButton>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      }
+    >
+      {infoSections}
 
 
       {pendingRemoveGuestId != null && (

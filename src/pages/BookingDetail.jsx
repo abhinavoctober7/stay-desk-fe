@@ -6,26 +6,25 @@ import ErrorMessage from "../components/ErrorMessage"
 import SecondaryButton from "../components/SecondaryButton"
 import PrimaryButton from "../components/PrimaryButton"
 import Spinner from "../components/Spinner"
-import Dropdown from "../components/Dropdown"
 import DatePicker from "../components/DatePicker"
 import Skeleton from "../components/Skeleton"
 import TransferRoomModal from "../components/TransferRoomModal"
 import CaptureGuestIdCard from "../components/CaptureGuestIdCard"
-import { TextArea, TextInput } from "../components/FormControls"
+import CreateReservationModal from "../components/CreateReservationModal"
+import { TextArea } from "../components/FormControls"
 import { ChevronLeftIcon } from "../components/icons"
 import {
   useGetReservationQuery,
+  useListRoomsQuery,
   useCancelReservationMutation,
   useMarkNoShowMutation,
   useCheckInReservationMutation,
   useCheckOutReservationMutation,
   useChangeCheckoutDateMutation,
-  useAddReservationPaymentMutation,
-  useAddReservationChargeMutation,
-  useAddReservationDiscountMutation,
 } from "../store/apiSlice"
-import { formatDisplayDate, addDays } from "../lib/date"
-import { BOOKING_SOURCE_LABELS } from "../lib/reservationOptions"
+import { addDays } from "../lib/date"
+
+function noop() {}
 
 function formatDateTime(value) {
   if (!value) return null
@@ -70,6 +69,11 @@ export default function BookingDetail() {
   const { id } = useParams()
   const { data, isLoading, isError } = useGetReservationQuery(id)
   const reservation = data?.reservation
+  // Feeds the embedded read-only Dates/Rooms/Occupancy + Guests + Payment
+  // sections below (CreateReservationModal in viewOnly+embedded mode) — same
+  // full property room list Create/Edit Booking already use.
+  const { data: roomsData } = useListRoomsQuery(reservation?.propertyId, { skip: !reservation?.propertyId })
+  const rooms = roomsData?.rooms ?? []
 
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState("")
@@ -85,19 +89,6 @@ export default function BookingDetail() {
   const [newCheckOutDate, setNewCheckOutDate] = useState("")
   const [checkoutError, setCheckoutError] = useState("")
   const [changeCheckoutDate, { isLoading: changingCheckout }] = useChangeCheckoutDateMutation()
-
-  // "charge" | "discount" | "payment" | null — only one inline ledger form
-  // open at a time, toggled by the action row below the summary.
-  const [activeAction, setActiveAction] = useState(null)
-  const [ledgerLabel, setLedgerLabel] = useState("")
-  const [ledgerAmount, setLedgerAmount] = useState("")
-  const [ledgerNote, setLedgerNote] = useState("")
-  const [paymentMethod, setPaymentMethod] = useState("cash")
-  const [ledgerError, setLedgerError] = useState("")
-  const [addPayment, { isLoading: addingPayment }] = useAddReservationPaymentMutation()
-  const [addCharge, { isLoading: addingCharge }] = useAddReservationChargeMutation()
-  const [addDiscount, { isLoading: addingDiscount }] = useAddReservationDiscountMutation()
-  const ledgerSubmitting = addingPayment || addingCharge || addingDiscount
 
   if (isLoading) return <BookingDetailSkeleton />
 
@@ -118,7 +109,6 @@ export default function BookingDetail() {
   const canMarkNoShow = reservation.status === "confirmed"
   const canCheckIn = reservation.status === "confirmed"
   const canCheckOut = reservation.status === "checked_in"
-  const canEditLedger = reservation.status !== "cancelled"
 
   const handleNoShow = async () => {
     setError("")
@@ -170,71 +160,10 @@ export default function BookingDetail() {
     }
   }
 
-  const resetLedgerForm = () => {
-    setActiveAction(null)
-    setLedgerLabel("")
-    setLedgerAmount("")
-    setLedgerNote("")
-    setPaymentMethod("cash")
-    setLedgerError("")
-  }
-
-  const toggleLedgerAction = (action) => {
-    resetLedgerForm()
-    if (action !== activeAction) setActiveAction(action)
-  }
-
-  const handleLedgerSubmit = async () => {
-    setLedgerError("")
-    const amount = Number(ledgerAmount)
-
-    if (activeAction === "payment") {
-      if (!Number.isFinite(amount) || amount <= 0) return setLedgerError("Enter a valid payment amount.")
-      try {
-        await addPayment({
-          id: reservation._id,
-          amount,
-          method: paymentMethod,
-          note: ledgerNote.trim() || undefined,
-        }).unwrap()
-        resetLedgerForm()
-      } catch (err) {
-        setLedgerError(err.message)
-      }
-      return
-    }
-
-    const label = ledgerLabel.trim()
-    if (!label) return setLedgerError(`Enter a label for the ${activeAction}.`)
-    if (!Number.isFinite(amount) || amount <= 0) return setLedgerError(`Enter a valid ${activeAction} amount.`)
-
-    try {
-      const mutate = activeAction === "charge" ? addCharge : addDiscount
-      await mutate({ id: reservation._id, label, amount }).unwrap()
-      resetLedgerForm()
-    } catch (err) {
-      setLedgerError(err.message)
-    }
-  }
-
   const charges = reservation.charges ?? []
   const discounts = reservation.discounts ?? []
   const payments = reservation.payments ?? []
   const amountPaid = reservation.advancePaid + payments.reduce((sum, p) => sum + p.amount, 0)
-
-  // Every room carries the same additional-guest list (no per-room
-  // assignment UI), so dedupe across rooms — and exclude the primary guest,
-  // in case they ever end up in the list too.
-  const additionalGuests = []
-  const seenGuestIds = new Set([String(reservation.guestId?._id)])
-  for (const room of reservation.rooms) {
-    for (const guest of room.guestIds ?? []) {
-      if (!seenGuestIds.has(String(guest._id))) {
-        seenGuestIds.add(String(guest._id))
-        additionalGuests.push(guest)
-      }
-    }
-  }
 
   return (
     <>
@@ -254,52 +183,48 @@ export default function BookingDetail() {
             <StatusBadge status={reservation.status} />
           </div>
 
-          <div className="grid grid-cols-2 gap-4 rounded-md border border-border bg-nav-surface px-4 py-3 text-sm sm:grid-cols-4">
+          {/* Same Dates/Rooms & Occupancy, Guests, and Payment-config sections
+              Create/Edit Booking show — reused as-is (embedded, read-only)
+              rather than re-describing that data in a different layout. */}
+          <CreateReservationModal
+            reservation={reservation}
+            rooms={rooms}
+            propertyId={reservation.propertyId}
+            viewOnly
+            embedded
+            onClose={noop}
+            onCreated={noop}
+          />
+
+          {["confirmed", "checked_in"].includes(reservation.status) && (
+            <CaptureGuestIdCard guest={reservation.guestId} />
+          )}
+
+          {reservation.status === "checked_in" && (
             <div>
-              <p className="text-xs text-muted">Check-in</p>
-              <p className="font-medium text-foreground">{formatDisplayDate(reservation.checkInDate.slice(0, 10))}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted">Check-out</p>
-              <p className="font-medium text-foreground">{formatDisplayDate(reservation.checkOutDate.slice(0, 10))}</p>
-              {reservation.status === "checked_in" && !editingCheckout && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewCheckOutDate(reservation.checkOutDate.slice(0, 10))
-                    setEditingCheckout(true)
-                  }}
-                  className="mt-0.5 text-xs font-medium text-accent hover:text-accent-hover"
-                >
-                  Extend / Early Checkout
-                </button>
-              )}
-            </div>
-            {reservation.source && (
-              <div>
-                <p className="text-xs text-muted">Source</p>
-                <p className="font-medium text-foreground">{BOOKING_SOURCE_LABELS[reservation.source] ?? reservation.source}</p>
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Room Status</p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {reservation.rooms.map((room, i) => {
+                  const checkedInAt = formatDateTime(room.checkIn?.actualDatetime)
+                  return (
+                    <div key={i} className="rounded-md border border-border px-3.5 py-2.5 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-foreground">Room {room.roomId?.roomNumber}</span>
+                        {checkedInAt && <span className="text-xs text-muted">Checked in {checkedInAt}</span>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTransferringRoom(room)}
+                        className="mt-1.5 text-xs font-medium text-accent hover:text-accent-hover"
+                      >
+                        Transfer Room
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
-            )}
-            {reservation.childrenCount > 0 && (
-              <div>
-                <p className="text-xs text-muted">Children</p>
-                <p className="font-medium text-foreground">
-                  {reservation.childrenCount}
-                  {reservation.children?.length > 0 && (
-                    <span className="font-normal text-muted">
-                      {" "}
-                      ({reservation.children
-                        .map((c) => [c.name, c.age != null ? `${c.age}y` : null].filter(Boolean).join(", "))
-                        .filter(Boolean)
-                        .join("; ")}
-                      )
-                    </span>
-                  )}
-                </p>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {editingCheckout && (
             <div className="flex flex-col gap-2 rounded-md border border-border px-3.5 py-3 text-sm">
@@ -334,61 +259,6 @@ export default function BookingDetail() {
               {checkoutError && <ErrorMessage message={checkoutError} />}
             </div>
           )}
-
-          {["confirmed", "checked_in"].includes(reservation.status) && (
-            <CaptureGuestIdCard guest={reservation.guestId} />
-          )}
-
-          {additionalGuests.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
-                Additional Guests ({additionalGuests.length})
-              </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {additionalGuests.map((guest) => (
-                  <div key={guest._id} className="rounded-md border border-border px-3.5 py-2 text-sm">
-                    <p className="font-medium text-foreground">{guest.name}</p>
-                    <p className="text-xs text-muted">{guest.phone || "No contact details"}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Rooms</p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {reservation.rooms.map((room, i) => {
-                const checkedInAt = formatDateTime(room.checkIn?.actualDatetime)
-                const checkedOutAt = formatDateTime(room.checkOut?.actualDatetime)
-                return (
-                  <div key={i} className="rounded-md border border-border px-3.5 py-2.5 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-foreground">Room {room.roomId?.roomNumber}</span>
-                      <span className="text-muted">₹{room.nightlyRate.toLocaleString("en-IN")}/night</span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted">{room.roomTypeId?.name}</p>
-                    {(checkedInAt || checkedOutAt) && (
-                      <p className="mt-1 text-xs text-muted">
-                        {checkedInAt && <>Checked in {checkedInAt}</>}
-                        {checkedInAt && checkedOutAt && " · "}
-                        {checkedOutAt && <>Checked out {checkedOutAt}</>}
-                      </p>
-                    )}
-                    {reservation.status === "checked_in" && (
-                      <button
-                        type="button"
-                        onClick={() => setTransferringRoom(room)}
-                        className="mt-1.5 text-xs font-medium text-accent hover:text-accent-hover"
-                      >
-                        Transfer Room
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
 
           <div className="flex flex-col gap-1.5 rounded-md border border-border bg-nav-surface px-3.5 py-3 text-sm">
             <p className="mb-0.5 text-xs font-medium uppercase tracking-wide text-muted">Payment Summary</p>
@@ -453,75 +323,6 @@ export default function BookingDetail() {
                 ))}
               </div>
             )}
-
-            {canEditLedger && (
-              <div className="mt-2 flex flex-wrap gap-2 border-t border-border pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => toggleLedgerAction("charge")}
-                  className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-border-hover"
-                >
-                  + Add Charge
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleLedgerAction("discount")}
-                  className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-border-hover"
-                >
-                  + Add Discount
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleLedgerAction("payment")}
-                  className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-border-hover"
-                >
-                  Cash In
-                </button>
-              </div>
-            )}
-
-            {activeAction && (
-              <div className="mt-2 flex flex-col gap-2 border-t border-border pt-2.5">
-                {(activeAction === "charge" || activeAction === "discount") && (
-                  <>
-                    <TextInput
-                      placeholder={activeAction === "charge" ? "Charge label (e.g. Room Service)" : "Discount label (e.g. Loyalty Discount)"}
-                      value={ledgerLabel}
-                      onChange={(e) => setLedgerLabel(e.target.value)}
-                    />
-                    <TextInput
-                      type="number"
-                      min="0"
-                      placeholder="Amount"
-                      value={ledgerAmount}
-                      onChange={(e) => setLedgerAmount(e.target.value)}
-                    />
-                  </>
-                )}
-                {activeAction === "payment" && (
-                  <>
-                    <TextInput
-                      type="number"
-                      min="0"
-                      placeholder="Amount received"
-                      value={ledgerAmount}
-                      onChange={(e) => setLedgerAmount(e.target.value)}
-                    />
-                    <Dropdown value={paymentMethod} onChange={setPaymentMethod} options={PAYMENT_METHOD_OPTIONS} />
-                    <TextInput placeholder="Note (optional)" value={ledgerNote} onChange={(e) => setLedgerNote(e.target.value)} />
-                  </>
-                )}
-                {ledgerError && <ErrorMessage message={ledgerError} />}
-                <div className="flex gap-2">
-                  <SecondaryButton type="button" onClick={resetLedgerForm} className="!w-auto px-4">
-                    Cancel
-                  </SecondaryButton>
-                  <PrimaryButton type="button" onClick={handleLedgerSubmit} loading={ledgerSubmitting} className="!w-auto px-4">
-                    Save
-                  </PrimaryButton>
-                </div>
-              </div>
-            )}
           </div>
 
           {reservation.status === "cancelled" && reservation.cancellationReason && (
@@ -553,6 +354,20 @@ export default function BookingDetail() {
                     >
                       {submitting ? <Spinner className="h-5 w-5" /> : "Check Out"}
                     </button>
+                  )}
+                  {reservation.status === "checked_in" && !editingCheckout && (
+                    <div className="shrink-0">
+                      <SecondaryButton
+                        type="button"
+                        onClick={() => {
+                          setNewCheckOutDate(reservation.checkOutDate.slice(0, 10))
+                          setEditingCheckout(true)
+                        }}
+                        className="px-4"
+                      >
+                        Extend / Early Checkout
+                      </SecondaryButton>
+                    </div>
                   )}
                   {canMarkNoShow && (
                     <div className="shrink-0">
