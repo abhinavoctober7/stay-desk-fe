@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react"
-import { Routes, Route } from "react-router-dom"
+import { Routes, Route, Navigate } from "react-router-dom"
 import AppLayout from "./layout/AppLayout"
 import RequireAuth from "./components/RequireAuth"
 import RouteLoading from "./components/RouteLoading"
@@ -41,7 +41,8 @@ export default function App() {
           <Route path="/guest-check-in-out" element={<GuestCheckInOut />} />
           <Route path="/billing" element={<Billing />} />
           <Route path="/users-roles" element={<UsersRoles />} />
-          <Route path="/property-settings" element={<PropertySettings />} />
+          <Route path="/property-settings" element={<Navigate to="/property-settings/details" replace />} />
+          <Route path="/property-settings/:section" element={<PropertySettings />} />
         </Route>
       </Routes>
     </Suspense>

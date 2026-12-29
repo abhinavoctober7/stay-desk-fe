@@ -108,7 +108,11 @@ export default function BookingDetail() {
     )
   }
 
-  const canCancel = reservation.status === "confirmed"
+  // Cancel is allowed from checked_in too — an explicit override of the
+  // usual "once they've arrived, use Check Out instead" rule, so this can
+  // erase a real stay's billing/history rather than converting it to a
+  // checkout. See reservation.controller.js's cancelReservation.
+  const canCancel = ["confirmed", "checked_in"].includes(reservation.status)
   const canMarkNoShow = reservation.status === "confirmed" && reservation.checkInDate.slice(0, 10) < toISODate(new Date())
 
   const handleNoShow = async () => {

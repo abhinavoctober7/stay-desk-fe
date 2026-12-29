@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom"
+import { NavLink, useLocation } from "react-router-dom"
 import {
   GridIcon,
   BedIcon,
@@ -16,10 +16,13 @@ import {
 import LogoutButton from "./LogoutButton"
 import PropertySwitcher from "./PropertySwitcher"
 import { useTheme } from "../lib/ThemeContext"
+import { PROPERTY_SETTINGS_SECTIONS } from "../lib/propertySettingsSections"
 
 // Left-hand navigation rail — one entry per Hotel Operations module
 // (PRD.md §4, "B. Hotel Operations", items 5–12). Self-contained: it reads
-// the current route to highlight the active row.
+// the current route to highlight the active row. Property Settings is
+// rendered separately below, as an expandable group with its own submodule
+// sub-links, rather than a single flat row like the rest of these.
 const MAIN_NAV = [
   { label: "Hotel Dashboard", href: "/", Icon: GridIcon },
   { label: "Room Status", href: "/room-status", Icon: BedIcon },
@@ -28,7 +31,6 @@ const MAIN_NAV = [
   { label: "Check-In/Check-Out", href: "/guest-check-in-out", Icon: CheckInIcon },
   { label: "Billing & Payments", href: "/billing", Icon: ReceiptIcon },
   { label: "Users & Roles", href: "/users-roles", Icon: UsersIcon },
-  { label: "Property Settings", href: "/property-settings", Icon: BuildingIcon },
 ]
 
 function NavRow({ href, label, Icon, collapsed }) {
@@ -64,6 +66,11 @@ function NavRow({ href, label, Icon, collapsed }) {
 // than the whole sidebar disappearing behind a floating expand button.
 export default function Sidebar({ collapsed = false, onHide, onShow, className = "" }) {
   const { theme, toggleTheme } = useTheme()
+  const location = useLocation()
+  // "Expanded" purely by current route, not click-to-toggle state — land on
+  // any /property-settings/* page (direct link, refresh, or the row itself)
+  // and its submodule sub-links are already showing, no extra click needed.
+  const inPropertySettings = location.pathname.startsWith("/property-settings")
 
   return (
     <aside
@@ -73,6 +80,25 @@ export default function Sidebar({ collapsed = false, onHide, onShow, className =
         {MAIN_NAV.map((item) => (
           <NavRow key={item.href} {...item} collapsed={collapsed} />
         ))}
+
+        <NavRow href="/property-settings/details" label="Property Settings" Icon={BuildingIcon} collapsed={collapsed} />
+        {!collapsed && inPropertySettings && (
+          <div className="ml-4 flex flex-col gap-0.5 border-l border-border pl-3">
+            {PROPERTY_SETTINGS_SECTIONS.map((s) => (
+              <NavLink
+                key={s.key}
+                to={`/property-settings/${s.key}`}
+                className={({ isActive }) =>
+                  `truncate rounded-md px-3 py-1.5 text-sm transition-colors ${
+                    isActive ? "font-medium text-foreground" : "text-tertiary hover:text-foreground"
+                  }`
+                }
+              >
+                {s.label}
+              </NavLink>
+            ))}
+          </div>
+        )}
       </nav>
 
       <div className="mt-auto flex flex-col gap-2.5">

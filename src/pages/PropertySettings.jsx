@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 import Form, { setPath } from "../components/Form"
 import PrimaryButton from "../components/PrimaryButton"
-import SecondaryButton from "../components/SecondaryButton"
-import Stepper from "../components/Stepper"
 import RoomTypesCard from "../components/RoomTypesCard"
 import RoomsCard from "../components/RoomsCard"
 import CreatePropertyCard from "../components/CreatePropertyCard"
@@ -13,24 +11,9 @@ import { validateForm } from "../lib/validators"
 import { useGetPropertyQuery, useUpdatePropertyMutation, useListRoomTypesQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 import { propertySettingsFormConfig } from "./propertySettingsFormConfig"
+import { PROPERTY_SETTINGS_SECTIONS } from "../lib/propertySettingsSections"
 
-// Wizard breakdown of PRD.md §4.8's items (minus §7 "Branding", §9 "Payment
-// methods" and §10 "Notification preferences" — none built) into four
-// steps. Each entry's index lines up with STEPS below; the strings are the
-// `Form` section titles (propertySettingsFormConfig.js) that belong to that
-// step — Room Types/Rooms aren't `Form` sections at all (they're their own
-// cards), so they're wired in directly by step index instead.
-function stepStorageKey(propertyId) {
-  return `stayDesk:propertySettingsStep:${propertyId}`
-}
-
-const STEPS = ["Property Details", "Room Types", "Rooms", "Invoicing"]
-const STEP_SECTION_TITLES = [
-  ["Property Information", "Address", "Check-in / Check-out"],
-  [],
-  [],
-  ["Invoice Configuration"],
-]
+const DEFAULT_SECTION = PROPERTY_SETTINGS_SECTIONS[0].key
 
 function valuesFromProperty(property) {
   return {
@@ -52,16 +35,19 @@ function valuesFromProperty(property) {
   }
 }
 
-// Which step (index into STEPS) a given `Form` field name's section belongs
-// to — used to jump validation failures into view instead of leaving them
-// highlighted on a step the user isn't looking at.
-function stepForField(fieldName) {
+// Which submodule key a given `Form` field name's section belongs to —
+// saving still validates the WHOLE property document (the backend's
+// updateProperty is one PATCH covering every field together, so a blank
+// required field on a submodule the user isn't currently looking at would
+// otherwise fail silently) and jumps there if the first error isn't on the
+// current page, rather than scoping validation/save to just one submodule.
+function sectionForField(fieldName) {
   for (const section of propertySettingsFormConfig.sections) {
     if (!section.fields.some((f) => f.name === fieldName)) continue
-    const stepIndex = STEP_SECTION_TITLES.findIndex((titles) => titles.includes(section.title))
-    if (stepIndex !== -1) return stepIndex
+    const match = PROPERTY_SETTINGS_SECTIONS.find((s) => s.titles.includes(section.title))
+    if (match) return match.key
   }
-  return 0
+  return DEFAULT_SECTION
 }
 
 function PropertySettingsSkeleton() {
@@ -91,11 +77,16 @@ function PropertySettingsSkeleton() {
 // configuration" (PRD.md §4.8). §7 "Branding", §9 "Payment methods" and §10
 // "Notification preferences" aren't built.
 //
+// One component mounted across all four `/property-settings/:section`
+// routes (same Route element, only the param changes) — so `values`/
+// `errors` stay intact when `handleSave` jumps the user from one submodule
+// to another to show a validation error that isn't on the current page.
+//
 // Room types/rooms (RoomTypesCard/RoomsCard) are separate from the Property
 // document's own fields — each add/delete hits the API immediately (their
 // RTK Query tag invalidation refetches the relevant list on its own),
-// independent of this page's single "Save Changes" button (which only
-// covers the fields in `values`, e.g. name/address/tax).
+// independent of this page's own "Save Changes" button (which only covers
+// the fields in `values`, e.g. name/address/tax).
 //
 // PropertyContext's list is deliberately lean (name/status only, for the
 // sidebar switcher) — it never carries address/contact/tax fields. This page
@@ -103,10 +94,11 @@ function PropertySettingsSkeleton() {
 // selected property changes, rather than reading those fields off the list.
 export default function PropertySettings() {
   const navigate = useNavigate()
+  const { section: rawSection } = useParams()
+  const section = PROPERTY_SETTINGS_SECTIONS.some((s) => s.key === rawSection) ? rawSection : DEFAULT_SECTION
   const { properties, selectedId, setSelectedId, loading: propertiesLoading, refresh } = useProperty()
   const [values, setValues] = useState(valuesFromProperty(null))
   const [errors, setErrors] = useState({})
-  const [step, setStep] = useState(0)
 
   const { data: propertyData, isLoading: loadingProperty, isError: propertyFetchFailed } = useGetPropertyQuery(
     selectedId,
@@ -130,30 +122,7 @@ export default function PropertySettings() {
     lastAppliedPropertyId.current = property._id
     setValues(valuesFromProperty(property))
     setErrors({})
-    // Restore whichever step this property was last left on (e.g. a hard
-    // refresh while on "Tax & Invoicing" should land back there), not always 0.
-    let savedStep = 0
-    try {
-      const raw = localStorage.getItem(stepStorageKey(property._id))
-      if (raw != null) savedStep = Number(raw)
-    } catch {
-      // ignore — e.g. storage disabled/private browsing
-    }
-    setStep(Number.isInteger(savedStep) && savedStep >= 0 && savedStep < STEPS.length ? savedStep : 0)
   }, [propertyData])
-
-  useEffect(() => {
-    // Guard against a race with the restore effect above: `step`'s own
-    // useState(0) default would otherwise persist (and clobber a previously
-    // saved step) the instant selectedId resolves, before propertyData — a
-    // slower network round trip — has had a chance to restore it first.
-    if (!selectedId || lastAppliedPropertyId.current !== selectedId) return
-    try {
-      localStorage.setItem(stepStorageKey(selectedId), String(step))
-    } catch {
-      // ignore — e.g. storage disabled/private browsing
-    }
-  }, [step, selectedId])
 
   useEffect(() => {
     if (propertyFetchFailed) toast.error("Couldn't load this property.")
@@ -172,27 +141,19 @@ export default function PropertySettings() {
     const found = validateForm(propertySettingsFormConfig, values)
     setErrors(found)
     if (Object.keys(found).length > 0) {
-      // No separate banner — the invalid fields are already highlighted
-      // (red border + inline message) by Form itself; just jump there.
-      setStep(stepForField(Object.keys(found)[0]))
+      // The invalid fields are already highlighted (red border + inline
+      // message) by Form itself — just make sure the user is actually
+      // looking at the submodule that has the first one.
+      const target = sectionForField(Object.keys(found)[0])
+      if (target !== section) navigate(`/property-settings/${target}`)
       return
     }
 
     try {
       const { property } = await updateProperty({ id: selectedId, ...values }).unwrap()
       setValues(valuesFromProperty(property))
-      // Behaves like "Next" on success — advances to the following step.
-      // No separate "Saved" message; arriving at the next step is the
-      // confirmation. Save failures already surface via the global toast
-      // middleware (toastMiddleware.js) — no need to duplicate. From the
-      // last step ("Invoicing"), a successful save is the end of the
-      // wizard — send the user to the Hotel Dashboard instead of no-op
-      // clamping on the same step.
-      if (step === STEPS.length - 1) {
-        navigate("/")
-      } else {
-        setStep((s) => s + 1)
-      }
+      // No separate "Saved" banner — the global toast middleware
+      // (toastMiddleware.js) already confirms via "Property saved".
     } catch {
       // handled by toastMiddleware
     }
@@ -211,67 +172,37 @@ export default function PropertySettings() {
     )
   }
 
-  const stepFormConfig = {
-    sections: propertySettingsFormConfig.sections.filter((s) => STEP_SECTION_TITLES[step].includes(s.title)),
+  const activeSection = PROPERTY_SETTINGS_SECTIONS.find((s) => s.key === section)
+  const sectionFormConfig = {
+    sections: propertySettingsFormConfig.sections.filter((s) => activeSection.titles.includes(s.title)),
   }
 
-  // Room Types/Rooms render their own Card, so the Back/Save & Continue
-  // pair lives inside that card's own footer instead of floating below it
-  // as a separate page-level bar — only the Form-based steps (Property
-  // Details, Invoicing) still get the page-level one.
-  const stepNavButtons = (
-    <>
-      <SecondaryButton
-        type="button"
-        onClick={() => setStep((s) => Math.max(0, s - 1))}
-        disabled={step === 0}
-        className="!w-auto shrink-0 !py-2 px-4 text-xs"
-      >
-        Back
-      </SecondaryButton>
-
-      <PrimaryButton
-        type="button"
-        onClick={handleSave}
-        loading={saving}
-        className="!w-auto shrink-0 !py-2 px-4 text-xs"
-      >
-        {step < STEPS.length - 1 ? "Save & Continue" : "Save Changes"}
-      </PrimaryButton>
-    </>
-  )
-
   return (
-    <div className="flex h-full flex-col">
-      <Stepper steps={STEPS} currentStep={step} />
+    <div className="flex h-full flex-col gap-4">
+      {sectionFormConfig.sections.length > 0 && (
+        <Form config={sectionFormConfig} values={values} onChange={handleChange} errors={errors} />
+      )}
 
-      <div className="flex-1 space-y-4">
-        {stepFormConfig.sections.length > 0 && (
-          <Form config={stepFormConfig} values={values} onChange={handleChange} errors={errors} />
-        )}
+      {section === "room-types" && (
+        <RoomTypesCard
+          propertyId={selectedId}
+          roomTypes={roomTypes}
+          rooms={rooms}
+          loading={loadingRoomTypes || loadingRooms}
+        />
+      )}
 
-        {step === 1 && (
-          <RoomTypesCard
-            propertyId={selectedId}
-            roomTypes={roomTypes}
-            rooms={rooms}
-            loading={loadingRoomTypes || loadingRooms}
-            footer={stepNavButtons}
-          />
-        )}
+      {section === "rooms" && (
+        <RoomsCard propertyId={selectedId} rooms={rooms} roomTypes={roomTypes} loading={loadingRoomTypes || loadingRooms} />
+      )}
 
-        {step === 2 && (
-          <RoomsCard
-            propertyId={selectedId}
-            rooms={rooms}
-            roomTypes={roomTypes}
-            loading={loadingRoomTypes || loadingRooms}
-            footer={stepNavButtons}
-          />
-        )}
-      </div>
-
-      {step !== 1 && step !== 2 && <div className="flex items-center justify-between gap-3 pt-4">{stepNavButtons}</div>}
+      {sectionFormConfig.sections.length > 0 && (
+        <div className="flex items-center justify-end gap-3 pt-2">
+          <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-5">
+            Save Changes
+          </PrimaryButton>
+        </div>
+      )}
     </div>
   )
 }
