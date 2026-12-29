@@ -5,7 +5,7 @@ export default function GuestCheckInOut() {
   return (
     <>
       <PageHeading
-        title="Guest Check-in / Check-out"
+        title="Check-In/Check-Out"
         description="Manages guest arrivals and departures."
       />
       <ComingSoon

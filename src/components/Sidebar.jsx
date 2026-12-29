@@ -25,7 +25,7 @@ const MAIN_NAV = [
   { label: "Room Status", href: "/room-status", Icon: BedIcon },
   { label: "Stay Calendar", href: "/stay-calendar", Icon: CalendarIcon },
   { label: "Bookings", href: "/reservations", Icon: ReservationIcon },
-  { label: "Guest Check-in/Out", href: "/guest-check-in-out", Icon: CheckInIcon },
+  { label: "Check-In/Check-Out", href: "/guest-check-in-out", Icon: CheckInIcon },
   { label: "Billing & Payments", href: "/billing", Icon: ReceiptIcon },
   { label: "Users & Roles", href: "/users-roles", Icon: UsersIcon },
   { label: "Property Settings", href: "/property-settings", Icon: BuildingIcon },
