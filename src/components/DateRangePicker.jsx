@@ -141,11 +141,14 @@ export default function DateRangePicker({ from, to, onChange, placeholder = "Dat
                   key={opt.key}
                   type="button"
                   onClick={() => {
-                    // Switching out of Single Date drops its pick — a lone day
-                    // selected there isn't a meaningful range start/end, so
-                    // Range mode should open on a clean slate rather than
-                    // treating that day as an already-chosen endpoint.
-                    if (mode === "single" && opt.key === "range") onChange({ from: "", to: "" })
+                    // A selection made in one mode isn't meaningful in the
+                    // other (a multi-day range has no single "the" date; a
+                    // lone day isn't a real range endpoint) — switching
+                    // modes clears whatever was picked so the calendar opens
+                    // on a clean slate instead of carrying over a selection
+                    // that would render confusingly (e.g. Single Date still
+                    // showing an old range highlighted end-to-end).
+                    if (opt.key !== mode) onChange({ from: "", to: "" })
                     setMode(opt.key)
                   }}
                   className={`rounded-md py-1.5 transition-colors ${mode === opt.key ? "bg-accent text-white" : "text-tertiary hover:text-foreground"
