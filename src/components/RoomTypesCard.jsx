@@ -53,7 +53,9 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
     <Card
       actions={
         <div className="flex items-center gap-3">
-          {!loading && roomTypes.length > 0 && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+          {!loading && roomTypes.length > 0 && (
+            <Pagination page={page} totalPages={totalPages} total={pagedData?.total} onPageChange={setPage} />
+          )}
           <CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room Type</CardAddButton>
         </div>
       }

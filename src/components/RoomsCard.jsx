@@ -98,7 +98,9 @@ export default function RoomsCard({ propertyId, rooms, roomTypes, loading, foote
 
   const actions = (
     <div className="flex items-center gap-3">
-      {!loading && rooms.length > 0 && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+      {!loading && rooms.length > 0 && (
+        <Pagination page={page} totalPages={totalPages} total={pagedData?.total} onPageChange={setPage} />
+      )}
       <CardAddButton onClick={() => setShowAddModal(true)}>+ Add Room</CardAddButton>
     </div>
   )

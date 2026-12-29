@@ -145,7 +145,12 @@ export default function Reservations() {
         }
         actions={
           <div className="flex items-center gap-3">
-            <Pagination page={reservationsData.page} totalPages={reservationsData.totalPages} onPageChange={setPage} />
+            <Pagination
+              page={reservationsData.page}
+              totalPages={reservationsData.totalPages}
+              total={reservationsData.total}
+              onPageChange={setPage}
+            />
             <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
               + New Booking
             </CardAddButton>
