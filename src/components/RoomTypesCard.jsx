@@ -52,7 +52,10 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
   return (
     <Card
       actions={
-        <div className="flex items-center gap-3">
+        // `ml-auto` since there's no sibling `title` for Card's own
+        // `justify-between` to push this against — without it, being the
+        // only flex child left it stuck on the left.
+        <div className="ml-auto flex items-center gap-3">
           {!loading && roomTypes.length > 0 && (
             <Pagination page={page} totalPages={totalPages} total={pagedData?.total} onPageChange={setPage} />
           )}

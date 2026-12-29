@@ -197,7 +197,7 @@ export default function PropertySettings() {
       )}
 
       {sectionFormConfig.sections.length > 0 && (
-        <div className="flex items-center justify-end gap-3 pt-2">
+        <div className="mt-auto flex items-center justify-end gap-3 pt-2">
           <PrimaryButton type="button" onClick={handleSave} loading={saving} className="!w-auto shrink-0 px-5">
             Save Changes
           </PrimaryButton>
