@@ -19,7 +19,7 @@ import {
   useMarkNoShowMutation,
   useChangeCheckoutDateMutation,
 } from "../store/apiSlice"
-import { addDays } from "../lib/date"
+import { addDays, toISODate } from "../lib/date"
 
 function noop() {}
 
@@ -101,7 +101,7 @@ export default function BookingDetail() {
   }
 
   const canCancel = reservation.status === "confirmed"
-  const canMarkNoShow = reservation.status === "confirmed"
+  const canMarkNoShow = reservation.status === "confirmed" && reservation.checkInDate.slice(0, 10) <= toISODate(new Date())
 
   const handleNoShow = async () => {
     setError("")
