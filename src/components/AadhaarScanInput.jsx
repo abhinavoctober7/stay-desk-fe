@@ -86,7 +86,7 @@ export default function AadhaarScanInput({ onExtracted, onFileChange, label = "U
             type="button"
             onClick={handleClear}
             aria-label="Remove scan"
-            className="shrink-0 rounded-md p-1 text-muted transition hover:bg-white/5 hover:text-foreground"
+            className="shrink-0 rounded-md p-1 text-muted transition hover:bg-foreground/5 hover:text-foreground"
           >
             <CloseIcon className="h-4 w-4" />
           </button>

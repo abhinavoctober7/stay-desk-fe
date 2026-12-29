@@ -10,9 +10,12 @@ import {
   BuildingIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  SunIcon,
+  MoonIcon,
 } from "./icons"
 import LogoutButton from "./LogoutButton"
 import PropertySwitcher from "./PropertySwitcher"
+import { useTheme } from "../lib/ThemeContext"
 
 // Left-hand navigation rail — one entry per Hotel Operations module
 // (PRD.md §4, "B. Hotel Operations", items 5–12). Self-contained: it reads
@@ -60,6 +63,8 @@ function NavRow({ href, label, Icon, collapsed }) {
 // icon-only one — nav items stay mounted and clickable either way, rather
 // than the whole sidebar disappearing behind a floating expand button.
 export default function Sidebar({ collapsed = false, onHide, onShow, className = "" }) {
+  const { theme, toggleTheme } = useTheme()
+
   return (
     <aside
       className={`flex h-full ${collapsed ? "w-16" : "w-64"} shrink-0 flex-col border-b border-r border-border px-3 pt-4 pb-2 transition-[width] ${className}`}
@@ -71,14 +76,24 @@ export default function Sidebar({ collapsed = false, onHide, onShow, className =
       </nav>
 
       <div className="mt-auto flex flex-col gap-2.5">
-        <button
-          type="button"
-          onClick={collapsed ? onShow : onHide}
-          aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
-          className={`flex shrink-0 items-center justify-center rounded-md border border-border bg-nav-surface p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground ${collapsed ? "self-center" : "self-end"}`}
-        >
-          {collapsed ? <ChevronRightIcon className="h-4 w-4" /> : <ChevronLeftIcon className="h-4 w-4" />}
-        </button>
+        <div className={`flex gap-2 ${collapsed ? "flex-col items-center" : "items-center justify-between"}`}>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="flex shrink-0 items-center justify-center rounded-md border border-border bg-nav-surface p-1.5 text-muted transition hover:bg-foreground/5 hover:text-foreground"
+          >
+            {theme === "dark" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={collapsed ? onShow : onHide}
+            aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
+            className="flex shrink-0 items-center justify-center rounded-md border border-border bg-nav-surface p-1.5 text-muted transition hover:bg-foreground/5 hover:text-foreground"
+          >
+            {collapsed ? <ChevronRightIcon className="h-4 w-4" /> : <ChevronLeftIcon className="h-4 w-4" />}
+          </button>
+        </div>
         {!collapsed && (
           <div className="flex flex-col gap-2.5 border-t border-border pt-2.5">
             <PropertySwitcher />

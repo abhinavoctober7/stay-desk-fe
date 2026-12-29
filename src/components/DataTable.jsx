@@ -31,7 +31,7 @@ export default function DataTable({ columns, rows, rowKey, onRowClick, maxHeight
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`border-b border-border last:border-0 transition-colors hover:bg-white/[0.03] ${
+              className={`border-b border-border last:border-0 transition-colors hover:bg-foreground/[0.03] ${
                 onRowClick ? "cursor-pointer" : ""
               }`}
             >

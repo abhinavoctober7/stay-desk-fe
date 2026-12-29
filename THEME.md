@@ -177,7 +177,7 @@ All icons are hand-written inline SVG (no icon library), `viewBox="0 0 24 24"`. 
 
 ## 7. Overall design language summary
 
-1. Dark theme only, no light mode — warm charcoal/black backgrounds (`#1a1a18`/`#262624`), not pure black or blue-black.
+1. Dark is the default theme — warm charcoal/black backgrounds (`#1a1a18`/`#262624`), not pure black or blue-black. A light mode exists too (toggled via the sidebar's sun/moon button, `frontend/src/lib/ThemeContext.jsx`), using the same warm/flat/coral-accent vibe inverted (off-white backgrounds, dark warm text) — see `:root[data-theme="light"]` in `src/index.css`. Every component must use the semantic tokens (`bg-background`, `text-foreground`, `hover:bg-foreground/5`, etc.), never a literal `white`/`black`/hex value for anything that should adapt between the two.
 2. One accent color (coral `#d97757`) used sparingly — primary actions, focus states, the brand mark, selected states. Everything else is grayscale/charcoal.
 3. Status/semantic colors are desaturated and used only as translucent pill backgrounds (`/12`–`/15` opacity) with full-opacity text in the same hue — never solid-fill badges.
 4. Flat design: borders do the separating work, not shadows or elevation. One hairline border color (`#3e3e3a`) used almost everywhere.

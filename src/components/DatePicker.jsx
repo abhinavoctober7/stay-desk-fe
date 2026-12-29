@@ -102,7 +102,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
               <button
                 type="button"
                 onClick={() => setViewDate(new Date(year, month - 1, 1))}
-                className="rounded-md p-1 text-muted transition hover:bg-white/5 hover:text-foreground"
+                className="rounded-md p-1 text-muted transition hover:bg-foreground/5 hover:text-foreground"
                 aria-label="Previous month"
               >
                 <ChevronLeftIcon className="h-4 w-4" />
@@ -113,7 +113,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
               <button
                 type="button"
                 onClick={() => setViewDate(new Date(year, month + 1, 1))}
-                className="rounded-md p-1 text-muted transition hover:bg-white/5 hover:text-foreground"
+                className="rounded-md p-1 text-muted transition hover:bg-foreground/5 hover:text-foreground"
                 aria-label="Next month"
               >
                 <ChevronRightIcon className="h-4 w-4" />
@@ -142,7 +142,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                       setOpen(false)
                     }}
                     className={`rounded-md py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:text-placeholder/50 ${
-                      selected ? "bg-accent text-white" : "text-tertiary hover:bg-white/5 hover:text-foreground"
+                      selected ? "bg-accent text-white" : "text-tertiary hover:bg-foreground/5 hover:text-foreground"
                     }`}
                   >
                     {day}

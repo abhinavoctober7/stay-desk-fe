@@ -11,7 +11,7 @@ export default function ViewIconButton({ onClick, label = "View", title, classNa
       onClick={onClick}
       aria-label={title ?? label}
       title={title ?? label}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-nav-surface px-2 py-0.5 text-[11px] font-medium text-tertiary transition hover:bg-white/10 hover:text-foreground ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-nav-surface px-2 py-0.5 text-[11px] font-medium text-tertiary transition hover:bg-foreground/10 hover:text-foreground ${className}`}
     >
       <EyeIcon className="h-3 w-3" />
       View

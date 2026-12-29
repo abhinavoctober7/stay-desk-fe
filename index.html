@@ -6,6 +6,19 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>STAY PILOT — Property Management System</title>
+  <script>
+    // Set data-theme before first paint — avoids a flash of the wrong theme
+    // on load. Same storage key/fallback as lib/ThemeContext.jsx; that
+    // context takes over keeping this in sync once React mounts.
+    (function () {
+      try {
+        var stored = localStorage.getItem("stayDesk:theme")
+        document.documentElement.setAttribute("data-theme", stored === "light" ? "light" : "dark")
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "dark")
+      }
+    })()
+  </script>
 </head>
 
 <body>

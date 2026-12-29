@@ -51,7 +51,7 @@ export default function PropertySwitcher() {
               close()
               setShowCreateModal(true)
             }}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-accent transition hover:bg-white/5"
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-accent transition hover:bg-foreground/5"
           >
             <PlusIcon className="h-4 w-4" />
             Add Property

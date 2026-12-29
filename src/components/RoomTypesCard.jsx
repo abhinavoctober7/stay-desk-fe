@@ -126,7 +126,7 @@ export default function RoomTypesCard({ propertyId, roomTypes, rooms = [], loadi
                       type="button"
                       onClick={() => setEditingRoomType(roomType)}
                       aria-label="View / edit room type"
-                      className="rounded-md p-1.5 text-muted transition hover:bg-white/5 hover:text-foreground"
+                      className="rounded-md p-1.5 text-muted transition hover:bg-foreground/5 hover:text-foreground"
                     >
                       <EyeIcon className="h-4 w-4" />
                     </button>

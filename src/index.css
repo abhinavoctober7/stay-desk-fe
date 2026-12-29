@@ -46,6 +46,39 @@
   --font-mono: "Geist Mono", "SF Mono", Consolas, monospace;
 }
 
+/* ── Light mode — same warm, flat, coral-accent vibe, just inverted.
+   Applied via `data-theme="light"` on <html> (ThemeContext.jsx), not a
+   `prefers-color-scheme` media query — this is a user toggle, not a system
+   preference the app silently follows. Dark (the :root block above) stays
+   the default so existing behavior is unchanged for anyone who never
+   touches the toggle. */
+:root[data-theme="light"] {
+  --background: #faf9f5;
+  --surface: #ffffff;
+  --surface-2: #f2f1ea;
+  --nav-surface: #efeee6;
+  --border: #e2e0d5;
+  --border-strong: #d2cfc0;
+  --border-hover: #bfbba8;
+  --foreground: #22201a;
+  --muted: #716f63;
+  --muted-2: #4c4a3f;
+  --tertiary: #3f3d34;
+  --label: #3a382f;
+  --placeholder: #9a9686;
+  --accent: #c45e3f;
+  --accent-hover: #ad4e31;
+  --danger: #c0493a;
+  --danger-hover: #a83c2f;
+  --success: #3f7a42;
+  --warning: #9c7225;
+  --suspended: #b5662f;
+  --info: #3a76ad;
+  --button-secondary-text: #3a382f;
+  --input-bg: #ffffff;
+  --input-text: #22201a;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
