@@ -33,14 +33,17 @@ const MAIN_NAV = [
   { label: "Users & Roles", href: "/users-roles", Icon: UsersIcon },
 ]
 
-function NavRow({ href, label, Icon, collapsed }) {
+// `forceActive` — Property Settings' own row needs to stay highlighted on
+// every /property-settings/* submodule route, not just the exact `href` it
+// links to (NavLink's own prefix match only covers that one path).
+function NavRow({ href, label, Icon, collapsed, forceActive = false }) {
   return (
     <NavLink
       to={href}
       end={href === "/"}
       className={({ isActive }) =>
         `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-base transition-colors ${collapsed ? "justify-center" : ""} ${
-          isActive
+          isActive || forceActive
             ? "bg-foreground/15 font-medium text-foreground"
             : "text-tertiary hover:bg-nav-surface hover:text-foreground"
         }`
@@ -81,16 +84,28 @@ export default function Sidebar({ collapsed = false, onHide, onShow, className =
           <NavRow key={item.href} {...item} collapsed={collapsed} />
         ))}
 
-        <NavRow href="/property-settings/details" label="Property Settings" Icon={BuildingIcon} collapsed={collapsed} />
+        <NavRow
+          href="/property-settings/details"
+          label="Property Settings"
+          Icon={BuildingIcon}
+          collapsed={collapsed}
+          forceActive={inPropertySettings}
+        />
         {!collapsed && inPropertySettings && (
           <div className="ml-4 flex flex-col gap-0.5 border-l border-border pl-3">
             {PROPERTY_SETTINGS_SECTIONS.map((s) => (
               <NavLink
                 key={s.key}
                 to={`/property-settings/${s.key}`}
+                // Same persistent-highlight idea as the main rail's active
+                // row, just a lighter tint (bg-foreground/8 vs /15) — a
+                // submodule reads as nested under Property Settings, not a
+                // sibling of equal weight to it.
                 className={({ isActive }) =>
                   `truncate rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    isActive ? "font-medium text-foreground" : "text-tertiary hover:text-foreground"
+                    isActive
+                      ? "bg-foreground/8 font-medium text-foreground"
+                      : "text-tertiary hover:bg-nav-surface hover:text-foreground"
                   }`
                 }
               >
