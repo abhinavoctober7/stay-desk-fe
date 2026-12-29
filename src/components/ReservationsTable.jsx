@@ -1,8 +1,8 @@
 import DataTable from "./DataTable"
 import StatusBadge from "./StatusBadge"
-import EditIconButton from "./EditIconButton"
 import ActionBadgeButton from "./ActionBadgeButton"
-import { CloseIcon, UserXIcon } from "./icons"
+import PlainIconButton from "./PlainIconButton"
+import { PencilIcon, EyeIcon, CloseIcon, UserXIcon } from "./icons"
 import { formatDisplayDate, nightsBetween, toISODate } from "../lib/date"
 
 // Dense spreadsheet-style list — a deliberately different shape from the
@@ -10,7 +10,15 @@ import { formatDisplayDate, nightsBetween, toISODate } from "../lib/date"
 // (PRD.md §4.4 "Search and filter reservations"). One <table> for every
 // status tab; sorting/grouping by date is left to the column itself rather
 // than a separate heading per day.
-export default function ReservationsTable({ reservations, onRowClick, onEdit, onCancel, onNoShow, onTransferRoom }) {
+export default function ReservationsTable({
+  reservations,
+  onRowClick,
+  onEdit,
+  onView,
+  onCancel,
+  onNoShow,
+  onTransferRoom,
+}) {
   const todayIso = toISODate(new Date())
   const columns = [
     {
@@ -85,8 +93,9 @@ export default function ReservationsTable({ reservations, onRowClick, onEdit, on
         return (
           <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
             {onEdit && r.status === "confirmed" && (
-              <EditIconButton label="Edit booking" title="Edit booking" onClick={() => onEdit(r)} />
+              <PlainIconButton icon={PencilIcon} label="Edit booking" onClick={() => onEdit(r)} />
             )}
+            {onView && <PlainIconButton icon={EyeIcon} label="View booking" onClick={() => onView(r)} />}
             {onCancel && canCancel && (
               <ActionBadgeButton
                 label="Cancel"

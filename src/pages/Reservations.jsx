@@ -27,12 +27,18 @@ const PAGE_SIZE = 20
 
 // Status filter — front-desk staff think in terms of "who's arriving",
 // "who's in-house", "what's done" rather than a flat status enum. "History"
-// merges checked_out, cancelled, and no_show since none need further action.
-// "All" is every status at once, for when staff just want the full list.
+// still merges checked_out, cancelled, and no_show as a combined view, but
+// each of those three also gets its own tab — a front-desk clerk asking
+// "which bookings did we cancel?" shouldn't have to eyeball a mixed list
+// for it. "All" is every status at once, for when staff just want the full
+// list.
 const STATUS_TABS = [
   { key: "all", label: "All", statuses: ["confirmed", "checked_in", "checked_out", "cancelled", "no_show"] },
   { key: "upcoming", label: "Upcoming", statuses: ["confirmed"] },
   { key: "checked_in", label: "Checked In", statuses: ["checked_in"] },
+  { key: "checked_out", label: "Checked Out", statuses: ["checked_out"] },
+  { key: "cancelled", label: "Cancelled", statuses: ["cancelled"] },
+  { key: "no_show", label: "No-Show", statuses: ["no_show"] },
   { key: "history", label: "History", statuses: ["checked_out", "cancelled", "no_show"] },
 ]
 
@@ -199,6 +205,7 @@ export default function Reservations() {
             reservations={reservations}
             onRowClick={(r) => navigate(`/reservations/${r._id}`)}
             onEdit={setEditingReservation}
+            onView={(r) => navigate(`/reservations/${r._id}`)}
             onCancel={setCancellingReservation}
             onNoShow={setNoShowReservation}
             onTransferRoom={setTransferringReservation}
