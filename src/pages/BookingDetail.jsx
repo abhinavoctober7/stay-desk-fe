@@ -101,7 +101,7 @@ export default function BookingDetail() {
   }
 
   const canCancel = reservation.status === "confirmed"
-  const canMarkNoShow = reservation.status === "confirmed" && reservation.checkInDate.slice(0, 10) <= toISODate(new Date())
+  const canMarkNoShow = reservation.status === "confirmed" && reservation.checkInDate.slice(0, 10) < toISODate(new Date())
 
   const handleNoShow = async () => {
     setError("")
