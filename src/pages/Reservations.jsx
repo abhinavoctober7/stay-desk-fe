@@ -60,7 +60,6 @@ export default function Reservations() {
 
   const [showCreate, setShowCreate] = useState(false)
   const [editingReservation, setEditingReservation] = useState(null)
-  const [viewingReservation, setViewingReservation] = useState(null)
 
   // Changing tab/search/date range invalidates whatever page you were on —
   // e.g. page 3 of "All" is probably out of range once a date filter narrows
@@ -166,7 +165,6 @@ export default function Reservations() {
             reservations={reservations}
             onRowClick={(r) => navigate(`/reservations/${r._id}`)}
             onEdit={setEditingReservation}
-            onView={setViewingReservation}
           />
         )}
       </Card>
@@ -187,17 +185,6 @@ export default function Reservations() {
           reservation={editingReservation}
           onClose={() => setEditingReservation(null)}
           onCreated={() => setEditingReservation(null)}
-        />
-      )}
-
-      {viewingReservation && (
-        <CreateReservationModal
-          propertyId={selectedId}
-          rooms={rooms}
-          reservation={viewingReservation}
-          viewOnly
-          onClose={() => setViewingReservation(null)}
-          onCreated={() => setViewingReservation(null)}
         />
       )}
     </>

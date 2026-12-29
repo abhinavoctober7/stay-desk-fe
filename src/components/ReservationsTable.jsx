@@ -1,7 +1,6 @@
 import DataTable from "./DataTable"
 import StatusBadge from "./StatusBadge"
 import EditIconButton from "./EditIconButton"
-import ViewIconButton from "./ViewIconButton"
 import { formatDisplayDate, nightsBetween } from "../lib/date"
 
 // Dense spreadsheet-style list — a deliberately different shape from the
@@ -9,7 +8,7 @@ import { formatDisplayDate, nightsBetween } from "../lib/date"
 // (PRD.md §4.4 "Search and filter reservations"). One <table> for every
 // status tab; sorting/grouping by date is left to the column itself rather
 // than a separate heading per day.
-export default function ReservationsTable({ reservations, onRowClick, onEdit, onView }) {
+export default function ReservationsTable({ reservations, onRowClick, onEdit }) {
   const columns = [
     {
       key: "guest",
@@ -81,7 +80,6 @@ export default function ReservationsTable({ reservations, onRowClick, onEdit, on
           {onEdit && r.status === "confirmed" && (
             <EditIconButton label="Edit booking" title="Edit booking" onClick={() => onEdit(r)} />
           )}
-          {onView && <ViewIconButton label="View booking" title="View booking" onClick={() => onView(r)} />}
         </div>
       ),
     },
