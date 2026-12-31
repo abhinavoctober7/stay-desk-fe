@@ -24,7 +24,7 @@ async function baseQueryWithNormalizedErrors(args, api, extraOptions) {
 export const apiSlice = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithNormalizedErrors,
-  tagTypes: ["Auth", "Property", "RoomType", "Room", "Guest", "Reservation"],
+  tagTypes: ["Auth", "Property", "RoomType", "Room", "Guest", "Booking"],
   endpoints: (builder) => ({
     // ───────────────────────── Auth ─────────────────────────
     registerSendOtp: builder.mutation({
@@ -126,9 +126,9 @@ export const apiSlice = createApi({
     // `availableForDates` without disturbing listRooms' plain
     // propertyId-only cache used elsewhere (RoomsCard, Room Status).
     listRoomsForDates: builder.query({
-      query: ({ propertyId, checkInDate, checkOutDate, excludeReservationId }) => ({
+      query: ({ propertyId, checkInDate, checkOutDate, excludeBookingId }) => ({
         url: "/api/rooms",
-        params: { propertyId, checkInDate, checkOutDate, excludeReservationId },
+        params: { propertyId, checkInDate, checkOutDate, excludeBookingId },
       }),
       providesTags: (result) =>
         result?.rooms
@@ -223,102 +223,102 @@ export const apiSlice = createApi({
       query: (body) => ({ url: "/api/guests/scan-aadhaar", method: "POST", body }),
     }),
 
-    // ───────────────────────── Reservations ─────────────────────────
-    listReservations: builder.query({
+    // ───────────────────────── Bookings ─────────────────────────
+    listBookings: builder.query({
       query: ({ propertyId, status, search, from, to, page, limit }) => ({
-        url: "/api/reservations",
+        url: "/api/bookings",
         params: { propertyId, status: status || undefined, search: search || undefined, from, to, page, limit },
       }),
       providesTags: (result) =>
-        result?.reservations
+        result?.bookings
           ? [
-            ...result.reservations.map((r) => ({ type: "Reservation", id: r._id })),
-            { type: "Reservation", id: "LIST" },
+            ...result.bookings.map((r) => ({ type: "Booking", id: r._id })),
+            { type: "Booking", id: "LIST" },
           ]
-          : [{ type: "Reservation", id: "LIST" }],
+          : [{ type: "Booking", id: "LIST" }],
     }),
-    getReservation: builder.query({
-      query: (id) => `/api/reservations/${id}`,
-      providesTags: (result, error, id) => [{ type: "Reservation", id }],
+    getBooking: builder.query({
+      query: (id) => `/api/bookings/${id}`,
+      providesTags: (result, error, id) => [{ type: "Booking", id }],
     }),
-    createReservation: builder.mutation({
-      query: (body) => ({ url: "/api/reservations", method: "POST", body }),
-      invalidatesTags: [{ type: "Reservation", id: "LIST" }],
+    createBooking: builder.mutation({
+      query: (body) => ({ url: "/api/bookings", method: "POST", body }),
+      invalidatesTags: [{ type: "Booking", id: "LIST" }],
     }),
-    updateReservation: builder.mutation({
-      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}`, method: "PATCH", body }),
+    updateBooking: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/bookings/${id}`, method: "PATCH", body }),
       invalidatesTags: (result, error, { id }) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
         { type: "Room", id: "LIST" },
       ],
     }),
-    cancelReservation: builder.mutation({
-      query: ({ id, reason }) => ({ url: `/api/reservations/${id}/cancel`, method: "PATCH", body: { reason } }),
+    cancelBooking: builder.mutation({
+      query: ({ id, reason }) => ({ url: `/api/bookings/${id}/cancel`, method: "PATCH", body: { reason } }),
       invalidatesTags: (result, error, { id }) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
       ],
     }),
     markNoShow: builder.mutation({
-      query: (id) => ({ url: `/api/reservations/${id}/no-show`, method: "PATCH" }),
+      query: (id) => ({ url: `/api/bookings/${id}/no-show`, method: "PATCH" }),
       invalidatesTags: (result, error, id) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
       ],
     }),
-    checkInReservation: builder.mutation({
-      query: (id) => ({ url: `/api/reservations/${id}/check-in`, method: "PATCH" }),
+    checkInBooking: builder.mutation({
+      query: (id) => ({ url: `/api/bookings/${id}/check-in`, method: "PATCH" }),
       // Check-in/out also flip the room's housekeeping status server-side
       // (PRD.md §4.2), so the Room Status board needs to refetch too.
       invalidatesTags: (result, error, id) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
         { type: "Room", id: "LIST" },
       ],
     }),
-    checkOutReservation: builder.mutation({
-      query: (id) => ({ url: `/api/reservations/${id}/check-out`, method: "PATCH" }),
+    checkOutBooking: builder.mutation({
+      query: (id) => ({ url: `/api/bookings/${id}/check-out`, method: "PATCH" }),
       invalidatesTags: (result, error, id) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
         { type: "Room", id: "LIST" },
       ],
     }),
     transferRoom: builder.mutation({
-      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/transfer-room`, method: "PATCH", body }),
+      query: ({ id, ...body }) => ({ url: `/api/bookings/${id}/transfer-room`, method: "PATCH", body }),
       invalidatesTags: (result, error, { id }) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
         { type: "Room", id: "LIST" },
       ],
     }),
     changeCheckoutDate: builder.mutation({
-      query: ({ id, checkOutDate }) => ({ url: `/api/reservations/${id}/checkout-date`, method: "PATCH", body: { checkOutDate } }),
+      query: ({ id, checkOutDate }) => ({ url: `/api/bookings/${id}/checkout-date`, method: "PATCH", body: { checkOutDate } }),
       invalidatesTags: (result, error, { id }) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
       ],
     }),
-    addReservationPayment: builder.mutation({
-      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/payments`, method: "POST", body }),
+    addBookingPayment: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/bookings/${id}/payments`, method: "POST", body }),
       invalidatesTags: (result, error, { id }) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
       ],
     }),
-    addReservationCharge: builder.mutation({
-      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/charges`, method: "POST", body }),
+    addBookingCharge: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/bookings/${id}/charges`, method: "POST", body }),
       invalidatesTags: (result, error, { id }) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
       ],
     }),
-    addReservationDiscount: builder.mutation({
-      query: ({ id, ...body }) => ({ url: `/api/reservations/${id}/discounts`, method: "POST", body }),
+    addBookingDiscount: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/bookings/${id}/discounts`, method: "POST", body }),
       invalidatesTags: (result, error, { id }) => [
-        { type: "Reservation", id },
-        { type: "Reservation", id: "LIST" },
+        { type: "Booking", id },
+        { type: "Booking", id: "LIST" },
       ],
     }),
   }),
@@ -353,17 +353,17 @@ export const {
   useUpdateGuestMutation,
   useLazyFindGuestByAadhaarQuery,
   useScanAadhaarImageMutation,
-  useListReservationsQuery,
-  useGetReservationQuery,
-  useCreateReservationMutation,
-  useUpdateReservationMutation,
-  useCancelReservationMutation,
+  useListBookingsQuery,
+  useGetBookingQuery,
+  useCreateBookingMutation,
+  useUpdateBookingMutation,
+  useCancelBookingMutation,
   useMarkNoShowMutation,
-  useCheckInReservationMutation,
-  useCheckOutReservationMutation,
+  useCheckInBookingMutation,
+  useCheckOutBookingMutation,
   useTransferRoomMutation,
   useChangeCheckoutDateMutation,
-  useAddReservationPaymentMutation,
-  useAddReservationChargeMutation,
-  useAddReservationDiscountMutation,
+  useAddBookingPaymentMutation,
+  useAddBookingChargeMutation,
+  useAddBookingDiscountMutation,
 } = apiSlice

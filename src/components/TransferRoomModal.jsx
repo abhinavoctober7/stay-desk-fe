@@ -18,14 +18,14 @@ import { toISODate } from "../lib/date"
 // onward (not the booking's original check-in date, which is already in
 // the past for a checked-in guest) since only remaining nights can
 // actually move. The agreed nightlyRate carries over as-is.
-export default function TransferRoomModal({ reservation, room, onClose }) {
+export default function TransferRoomModal({ booking, room, onClose }) {
   const [toRoomId, setToRoomId] = useState("")
   const [error, setError] = useState("")
   const { data, isLoading } = useListRoomsForDatesQuery({
-    propertyId: reservation.propertyId,
+    propertyId: booking.propertyId,
     checkInDate: toISODate(new Date()),
-    checkOutDate: reservation.checkOutDate,
-    excludeReservationId: reservation._id,
+    checkOutDate: booking.checkOutDate,
+    excludeBookingId: booking._id,
   })
   const [transferRoom, { isLoading: transferring }] = useTransferRoomMutation()
 
@@ -41,7 +41,7 @@ export default function TransferRoomModal({ reservation, room, onClose }) {
     setError("")
     if (!toRoomId) return setError("Select a room to transfer to.")
     try {
-      await transferRoom({ id: reservation._id, fromRoomId: room.roomId?._id, toRoomId }).unwrap()
+      await transferRoom({ id: booking._id, fromRoomId: room.roomId?._id, toRoomId }).unwrap()
       onClose()
     } catch (err) {
       setError(err.message)

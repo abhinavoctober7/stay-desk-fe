@@ -1,6 +1,6 @@
-// Mirrors backend/src/controllers/reservation.controller.js's India hotel-
+// Mirrors backend/src/controllers/booking.controller.js's India hotel-
 // accommodation GST slabs (SAC 996311) — used here only for the live total
-// preview in CreateReservationModal; the backend is the authoritative
+// preview in CreateBookingModal; the backend is the authoritative
 // calculation on actual booking creation. Per room, per night tariff
 // decides the slab independently of every other room or the total value:
 //   ≤ ₹7,500/night → 5%  (2.5% CGST + 2.5% SGST)

@@ -5,8 +5,8 @@
 This document defines the MongoDB collection structure for the PMS. Each collection below specifies fields, types, relationships (embed vs. reference), and indexes. Design follows these principles:
 
 - **Tenant isolation:** Every tenant-owned document carries a `tenant_id` field, indexed and enforced at the query layer.
-- **Embed when data is owned, bounded, and always read together** (e.g., room allocations inside a reservation).
-- **Reference when data is shared, grows unboundedly, or is queried independently** (e.g., a property referenced by many reservations).
+- **Embed when data is owned, bounded, and always read together** (e.g., room allocations inside a booking).
+- **Reference when data is shared, grows unboundedly, or is queried independently** (e.g., a property referenced by many bookings).
 - All `_id` fields are MongoDB `ObjectId` unless noted otherwise.
 
 ---
@@ -184,7 +184,7 @@ Custom roles with module-level permissions, scoped per tenant (platform roles ha
   is_system_role: Boolean,      // true for built-in roles, false for tenant-custom
   permissions: [                // embedded — small, always read with the role
     {
-      module: String,           // "reservations", "billing", "room_status", ...
+      module: String,           // "bookings", "billing", "room_status", ...
       can_view: Boolean,
       can_create: Boolean,
       can_edit: Boolean,
@@ -254,7 +254,7 @@ Individual rooms within a property.
 
 ## 9. `guests`
 
-Guest profiles, reusable across reservations.
+Guest profiles, reusable across bookings.
 
 ```js
 {
@@ -282,21 +282,21 @@ Guest profiles, reusable across reservations.
 
 ---
 
-## 10. `reservations`
+## 10. `bookings`
 
-Core reservation document. Room allocations embedded; check-in/check-out tracked as embedded sub-objects since they are 1:1 with a reservation-room allocation.
+Core booking document. Room allocations embedded; check-in/check-out tracked as embedded sub-objects since they are 1:1 with a booking-room allocation.
 
 ```js
 {
   _id: ObjectId,
   tenant_id: ObjectId,
   property_id: ObjectId,         // ref: properties
-  reservation_code: String,      // unique, human-readable reference
+  booking_code: String,      // unique, human-readable reference
   guest_id: ObjectId,            // ref: guests (primary guest)
   status: String,                // "confirmed" | "checked_in" | "checked_out" | "cancelled"
   check_in_date: Date,
   check_out_date: Date,
-  rooms: [                       // embedded — "reservation_rooms" collapsed in
+  rooms: [                       // embedded — "booking_rooms" collapsed in
     {
       room_id: ObjectId,         // ref: rooms
       room_type_id: ObjectId,    // ref: room_types
@@ -316,7 +316,7 @@ Core reservation document. Room allocations embedded; check-in/check-out tracked
     subtotal: Number,
     tax_amount: Number,           // GST on room rent (SAC 996311) — fixed government slab, not a
                                    // per-property setting: 5% at/below ₹7,500/night, 18% above,
-                                   // decided per room per night and summed (reservation.controller.js)
+                                   // decided per room per night and summed (booking.controller.js)
     total_amount: Number,         // subtotal + tax_amount + sum(charges) - sum(discounts)
     currency: String
   },
@@ -344,22 +344,22 @@ Core reservation document. Room allocations embedded; check-in/check-out tracked
 }
 ```
 
-**Indexes:** `{ tenant_id: 1, property_id: 1 }` · `{ reservation_code: 1 }` unique · `{ property_id: 1, check_in_date: 1, check_out_date: 1 }` · `{ "rooms.room_id": 1, check_in_date: 1, check_out_date: 1 }` (for overlap/availability checks)
+**Indexes:** `{ tenant_id: 1, property_id: 1 }` · `{ booking_code: 1 }` unique · `{ property_id: 1, check_in_date: 1, check_out_date: 1 }` · `{ "rooms.room_id": 1, check_in_date: 1, check_out_date: 1 }` (for overlap/availability checks)
 
-> **Design note:** `reservation_rooms`, `check_ins`, and `check_outs` (three separate SQL tables) are embedded as a `rooms[]` array on the reservation — they are always created, read, and updated together with the reservation and never queried independently at scale. `payments`/`charges`/`discounts` follow the same reasoning for the Booking Module's payment ledger — they're 1:1 with their reservation and always read alongside it, unlike the dedicated `payments` collection below (§11), which remains unbuilt and would be for reporting that spans reservations/date ranges.
+> **Design note:** `booking_rooms`, `check_ins`, and `check_outs` (three separate SQL tables) are embedded as a `rooms[]` array on the booking — they are always created, read, and updated together with the booking and never queried independently at scale. `payments`/`charges`/`discounts` follow the same reasoning for the Booking Module's payment ledger — they're 1:1 with their booking and always read alongside it, unlike the dedicated `payments` collection below (§11), which remains unbuilt and would be for reporting that spans bookings/date ranges.
 
 ---
 
 ## 11. `payments`
 
-Payment transactions. Kept as a separate collection (referenced, not embedded) since payments can accumulate independently and are queried across reservations/date ranges for reporting.
+Payment transactions. Kept as a separate collection (referenced, not embedded) since payments can accumulate independently and are queried across bookings/date ranges for reporting.
 
 ```js
 {
   _id: ObjectId,
   tenant_id: ObjectId,
   property_id: ObjectId,
-  reservation_id: ObjectId,      // ref: reservations
+  booking_id: ObjectId,      // ref: bookings
   amount: Number,
   currency: String,
   method: String,                // "cash" | "card" | "upi" | "bank_transfer" | "gateway"
@@ -372,20 +372,20 @@ Payment transactions. Kept as a separate collection (referenced, not embedded) s
 }
 ```
 
-**Indexes:** `{ tenant_id: 1, property_id: 1, created_at: -1 }` · `{ reservation_id: 1 }`
+**Indexes:** `{ tenant_id: 1, property_id: 1, created_at: -1 }` · `{ booking_id: 1 }`
 
 ---
 
 ## 12. `invoices`
 
-Generated invoice documents, referencing a reservation and its payments.
+Generated invoice documents, referencing a booking and its payments.
 
 ```js
 {
   _id: ObjectId,
   tenant_id: ObjectId,
   property_id: ObjectId,
-  reservation_id: ObjectId,      // ref: reservations
+  booking_id: ObjectId,      // ref: bookings
   invoice_number: String,        // unique, sequential per tenant/property
   line_items: [                  // embedded — bounded, specific to this invoice
     { description: String, amount: Number, quantity: Number }
@@ -403,7 +403,7 @@ Generated invoice documents, referencing a reservation and its payments.
 }
 ```
 
-**Indexes:** `{ tenant_id: 1, invoice_number: 1 }` unique · `{ reservation_id: 1 }`
+**Indexes:** `{ tenant_id: 1, invoice_number: 1 }` unique · `{ booking_id: 1 }`
 
 ---
 
@@ -418,7 +418,7 @@ System-wide activity history. High write volume, append-only — kept as its own
   property_id: ObjectId,
   user_id: ObjectId,             // ref: users
   action: String,                // "create" | "update" | "delete" | "login" | ...
-  module: String,                // "reservations", "payments", "users", ...
+  module: String,                // "bookings", "payments", "users", ...
   entity_id: ObjectId,           // id of the affected document
   old_value: Object,              // snapshot before change
   new_value: Object,              // snapshot after change
@@ -442,7 +442,7 @@ System notifications sent to users.
   _id: ObjectId,
   tenant_id: ObjectId,
   user_id: ObjectId,             // ref: users (recipient)
-  type: String,                  // "subscription_expiry" | "reservation_update" | ...
+  type: String,                  // "subscription_expiry" | "booking_update" | ...
   title: String,
   message: String,
   read: Boolean,
@@ -520,12 +520,12 @@ Ephemeral one-time-password challenges for phone-based registration and login (P
 | `room_types` | Collection |
 | `rooms` | Collection |
 | `room_amenities` | **Embedded** in `room_types.amenities[]` |
-| `reservations` | Collection |
-| `reservation_rooms` | **Embedded** in `reservations.rooms[]` |
+| `bookings` | Collection |
+| `booking_rooms` | **Embedded** in `bookings.rooms[]` |
 | `guests` | Collection |
 | `guest_documents` | **Embedded** in `guests.documents[]` |
-| `check_ins` | **Embedded** in `reservations.rooms[].check_in` |
-| `check_outs` | **Embedded** in `reservations.rooms[].check_out` |
+| `check_ins` | **Embedded** in `bookings.rooms[].check_in` |
+| `check_outs` | **Embedded** in `bookings.rooms[].check_out` |
 | `payments` | Collection (referenced) |
 | `invoices` | Collection (referenced) |
 | `audit_logs` | Collection (append-only) |

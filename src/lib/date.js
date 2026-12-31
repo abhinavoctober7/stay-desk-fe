@@ -1,5 +1,5 @@
 // Date helpers shared by DatePicker and anything date-range-based
-// (Reservations, and eventually Stay Calendar — PRD.md §4.3).
+// (Bookings, and eventually Stay Calendar — PRD.md §4.3).
 
 const MONTH_LABELS = [
   "January", "February", "March", "April", "May", "June",
@@ -29,7 +29,7 @@ export function formatDisplayDate(iso) {
   return `${date.getDate()} ${MONTH_LABELS[date.getMonth()].slice(0, 3)} ${date.getFullYear()}`
 }
 
-// "Fri, 12 Feb 2027" — date-group section headings (Reservations list).
+// "Fri, 12 Feb 2027" — date-group section headings (Bookings list).
 export function formatGroupHeading(iso) {
   const date = parseISODate(iso)
   if (!date) return ""

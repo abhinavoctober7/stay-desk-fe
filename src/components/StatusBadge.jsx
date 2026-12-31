@@ -19,7 +19,7 @@ const TONES = {
   dirty: "bg-danger/15 text-danger",
   clean: "bg-warning/15 text-warning",
   maintenance: "bg-muted/15 text-muted-2",
-  // Reservation status (PRD.md §4.4): confirmed=upcoming/booked,
+  // Booking status (PRD.md §4.4): confirmed=upcoming/booked,
   // checked_in=currently in-house, checked_out=completed/historical.
   confirmed: "bg-info/12 text-info",
   checked_in: "bg-success/12 text-success",

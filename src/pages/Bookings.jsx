@@ -7,10 +7,10 @@ import Dropdown from "../components/Dropdown"
 import DateRangePicker from "../components/DateRangePicker"
 import { TextInput } from "../components/FormControls"
 import ErrorMessage from "../components/ErrorMessage"
-import ReservationsTable from "../components/ReservationsTable"
-import CreateReservationModal from "../components/CreateReservationModal"
+import BookingsTable from "../components/BookingsTable"
+import CreateBookingModal from "../components/CreateBookingModal"
 import Skeleton from "../components/Skeleton"
-import { useListReservationsQuery, useListRoomsQuery } from "../store/apiSlice"
+import { useListBookingsQuery, useListRoomsQuery } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 
 // Rows per backend page — same contract on every paginated list endpoint
@@ -35,7 +35,7 @@ const STATUS_TABS = [
   { key: "history", label: "History", statuses: ["checked_out", "cancelled", "no_show"] },
 ]
 
-function ReservationsSkeleton() {
+function BookingsSkeleton() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -54,8 +54,8 @@ function ReservationsSkeleton() {
   )
 }
 
-// PRD.md §4.4 Reservations Management.
-export default function Reservations() {
+// PRD.md §4.4 Bookings Management.
+export default function Bookings() {
   const navigate = useNavigate()
   const { properties, selectedId, loading: propertiesLoading } = useProperty()
   const [search, setSearch] = useState("")
@@ -81,25 +81,25 @@ export default function Reservations() {
   // every status at once, server-side) so every tab's badge count is
   // accurate without fetching all of them.
   const {
-    data: reservationsData,
-    isLoading: loadingReservations,
-    isError: reservationsFetchFailed,
-  } = useListReservationsQuery(
+    data: bookingsData,
+    isLoading: loadingBookings,
+    isError: bookingsFetchFailed,
+  } = useListBookingsQuery(
     { propertyId: selectedId, status: activeStatuses.join(","), search, from: fromDate, to: toDate, page, limit: PAGE_SIZE },
     { skip: !selectedId }
   )
   const { data: roomsData, isLoading: loadingRooms } = useListRoomsQuery(selectedId, { skip: !selectedId })
-  const reservations = reservationsData?.reservations ?? []
+  const bookings = bookingsData?.bookings ?? []
   const rooms = roomsData?.rooms ?? []
-  const loading = loadingReservations || loadingRooms
-  const error = reservationsFetchFailed ? "Couldn't load bookings." : ""
+  const loading = loadingBookings || loadingRooms
+  const error = bookingsFetchFailed ? "Couldn't load bookings." : ""
 
-  const statusCounts = reservationsData?.statusCounts ?? {}
+  const statusCounts = bookingsData?.statusCounts ?? {}
   const tabCounts = Object.fromEntries(
     STATUS_TABS.map((tab) => [tab.key, tab.statuses.reduce((sum, s) => sum + (statusCounts[s] ?? 0), 0)])
   )
 
-  if (propertiesLoading || loading) return <ReservationsSkeleton />
+  if (propertiesLoading || loading) return <BookingsSkeleton />
 
   if (properties.length === 0) {
     return (
@@ -150,9 +150,9 @@ export default function Reservations() {
         actions={
           <div className="flex items-center gap-3">
             <Pagination
-              page={reservationsData.page}
-              totalPages={reservationsData.totalPages}
-              total={reservationsData.total}
+              page={bookingsData.page}
+              totalPages={bookingsData.totalPages}
+              total={bookingsData.total}
               onPageChange={setPage}
             />
             <CardAddButton onClick={() => setShowCreate(true)} disabled={rooms.length === 0}>
@@ -163,20 +163,20 @@ export default function Reservations() {
       >
         {rooms.length === 0 ? (
           <p className="text-sm text-muted">Add rooms in Property Settings before creating bookings.</p>
-        ) : reservations.length === 0 ? (
+        ) : bookings.length === 0 ? (
           <p className="text-sm text-muted">No bookings match these filters.</p>
         ) : (
-          <ReservationsTable
-            reservations={reservations}
-            onRowClick={(r) => navigate(`/reservations/${r._id}`)}
-            onEdit={(r) => navigate(`/reservations/${r._id}`, { state: { edit: true } })}
-            onView={(r) => navigate(`/reservations/${r._id}`)}
+          <BookingsTable
+            bookings={bookings}
+            onRowClick={(r) => navigate(`/bookings/${r._id}`)}
+            onEdit={(r) => navigate(`/bookings/${r._id}`, { state: { edit: true } })}
+            onView={(r) => navigate(`/bookings/${r._id}`)}
           />
         )}
       </Card>
 
       {showCreate && (
-        <CreateReservationModal
+        <CreateBookingModal
           propertyId={selectedId}
           rooms={rooms}
           onClose={() => setShowCreate(false)}

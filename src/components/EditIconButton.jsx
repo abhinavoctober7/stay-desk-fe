@@ -1,7 +1,7 @@
 import { PencilIcon } from "./icons"
 
 // Same shape as StatusBadge (rounded-md, px-2 py-0.5, text-[11px]) — the
-// edit affordance on a row (e.g. a confirmed booking in the Reservations
+// edit affordance on a row (e.g. a confirmed booking in the Bookings
 // list) reads as a sibling badge next to "Upcoming", not a different kind
 // of control. Labeled, not icon-only, so the action is clear at a glance.
 export default function EditIconButton({ onClick, label = "Edit", title, className = "" }) {

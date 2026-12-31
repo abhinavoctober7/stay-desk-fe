@@ -10,7 +10,7 @@ import RouteLoading from "./components/RouteLoading"
 const Dashboard = lazy(() => import("./pages/Dashboard"))
 const RoomStatus = lazy(() => import("./pages/RoomStatus"))
 const StayCalendar = lazy(() => import("./pages/StayCalendar"))
-const Reservations = lazy(() => import("./pages/Reservations"))
+const Bookings = lazy(() => import("./pages/Bookings"))
 const BookingDetail = lazy(() => import("./pages/BookingDetail"))
 const GuestCheckInOut = lazy(() => import("./pages/GuestCheckInOut"))
 const Billing = lazy(() => import("./pages/Billing"))
@@ -36,8 +36,8 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/room-status" element={<RoomStatus />} />
           <Route path="/stay-calendar" element={<StayCalendar />} />
-          <Route path="/reservations" element={<Reservations />} />
-          <Route path="/reservations/:id" element={<BookingDetail />} />
+          <Route path="/bookings" element={<Bookings />} />
+          <Route path="/bookings/:id" element={<BookingDetail />} />
           <Route path="/guest-check-in-out" element={<GuestCheckInOut />} />
           <Route path="/billing" element={<Billing />} />
           <Route path="/users-roles" element={<UsersRoles />} />

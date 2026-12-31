@@ -11,8 +11,8 @@ import { useProperty } from "../lib/PropertyContext"
 
 // PRD.md §4.2 Room Status Management. This page itself only does manual
 // changes (click a room's dropdown) — the two automatic exceptions (Occupied
-// on check-in, Dirty on checkout) happen server-side from the Reservations
-// check-in/check-out actions (reservation.controller.js), not from here.
+// on check-in, Dirty on checkout) happen server-side from the Bookings
+// check-in/check-out actions (booking.controller.js), not from here.
 // Tones mirror StatusBadge's housekeeping-status colors.
 const STATUS_OPTIONS = [
   { value: "available", label: "Available", dotColor: "bg-success" },

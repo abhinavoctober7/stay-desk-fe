@@ -10,7 +10,7 @@ export default function GuestCheckInOut() {
       />
       <ComingSoon
         items={[
-          "Today's expected arrivals and reservation/guest details",
+          "Today's expected arrivals and booking/guest details",
           "Guest identification capture and room assignment",
           "Currently checked-in guests and stay extensions",
           "Additional charges calculation",

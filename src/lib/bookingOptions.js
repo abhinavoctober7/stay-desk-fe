@@ -1,6 +1,6 @@
 // Create Booking Step 1 "source of coming" — fixed list so reporting can
 // group bookings by source reliably. Values must match backend's
-// BOOKING_SOURCES (Reservation.js).
+// BOOKING_SOURCES (Booking.js).
 export const BOOKING_SOURCE_OPTIONS = [
   { value: "walk_in", label: "Walk-in" },
   { value: "direct_phone_email", label: "Direct (Phone/Email)" },

@@ -18,7 +18,7 @@ const ROOM_CARD_TONES = {
 // room type, housekeeping status) instead of a plain text dropdown, so
 // staff can see at a glance which rooms are actually bookable. A room needs
 // housekeepingStatus "available" AND (when the caller passed date-aware
-// rooms, i.e. `availableForDates` is present) no conflicting reservation
+// rooms, i.e. `availableForDates` is present) no conflicting booking
 // for the selected dates. The server still re-checks the date conflict
 // authoritatively at submit time regardless.
 export default function RoomPickerPopover({

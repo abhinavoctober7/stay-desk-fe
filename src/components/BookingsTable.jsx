@@ -6,10 +6,10 @@ import { formatDisplayDate, nightsBetween } from "../lib/date"
 
 // Dense spreadsheet-style list — a deliberately different shape from the
 // stacked-card layout it replaces, for scanning many bookings at once
-// (PRD.md §4.4 "Search and filter reservations"). One <table> for every
+// (PRD.md §4.4 "Search and filter bookings"). One <table> for every
 // status tab; sorting/grouping by date is left to the column itself rather
 // than a separate heading per day.
-export default function ReservationsTable({ reservations, onRowClick, onEdit, onView }) {
+export default function BookingsTable({ bookings, onRowClick, onEdit, onView }) {
   const columns = [
     {
       key: "guest",
@@ -17,7 +17,7 @@ export default function ReservationsTable({ reservations, onRowClick, onEdit, on
       render: (r) => (
         <>
           <p className="font-medium text-foreground">{r.guestId?.name ?? "Unknown guest"}</p>
-          <p className="font-mono text-[11px] text-muted">{r.reservationCode}</p>
+          <p className="font-mono text-[11px] text-muted">{r.bookingCode}</p>
         </>
       ),
     },
@@ -88,6 +88,6 @@ export default function ReservationsTable({ reservations, onRowClick, onEdit, on
   ]
 
   return (
-    <DataTable columns={columns} rows={reservations} rowKey={(r) => r._id} onRowClick={onRowClick} maxHeight={560} minWidth={820} />
+    <DataTable columns={columns} rows={bookings} rowKey={(r) => r._id} onRowClick={onRowClick} maxHeight={560} minWidth={820} />
   )
 }

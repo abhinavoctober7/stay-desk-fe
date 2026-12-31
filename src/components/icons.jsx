@@ -190,8 +190,8 @@ export function UploadIcon({ className }) {
   )
 }
 
-// Clipboard — reservations management.
-export function ReservationIcon({ className }) {
+// Clipboard — bookings management.
+export function BookingIcon({ className }) {
   return (
     <NavIcon className={className}>
       <rect x="6" y="4" width="12" height="17" rx="2" />

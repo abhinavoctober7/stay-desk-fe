@@ -43,7 +43,7 @@ The following fields existed at some point this session and were **deliberately 
 - Payment Methods
 - Notification Preferences
 - Room-level `capacity` and `amenities` (these now live only on the Room Type; a Room no longer overrides them)
-- Tax Configuration (property-level `taxConfig[]`, the Tax Configuration card, tax type selection) — removed in full after initially shipping as part of this module, including its effect on reservation pricing (`pricing.taxAmount` is now always `0` on new bookings; see Booking Module PRD for the payment ledger that replaced per-booking tax math)
+- Tax Configuration (property-level `taxConfig[]`, the Tax Configuration card, tax type selection) — removed in full after initially shipping as part of this module, including its effect on booking pricing (`pricing.taxAmount` is now always `0` on new bookings; see Booking Module PRD for the payment ledger that replaced per-booking tax math)
 
 These are **not** planned for reintroduction as part of this module; if needed later, treat as a new feature request.
 

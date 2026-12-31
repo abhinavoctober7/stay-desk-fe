@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { CloseIcon } from "./icons"
 
 // THEME.md §Modal — centered, blurred backdrop, divided header/footer.
-// `footer` is optional (e.g. the detail view's cancel-reservation modal has
+// `footer` is optional (e.g. the detail view's cancel-booking modal has
 // no footer, just a body with its own actions).
 //
 // `scrollResetKey` — for a multi-step modal (e.g. Create Booking's wizard):

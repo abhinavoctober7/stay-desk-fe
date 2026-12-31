@@ -26,7 +26,7 @@ The platform should support:
 - Multiple hotel businesses (tenants)
 - Multiple properties under a single tenant
 - Multiple users with different permissions
-- Centralized room and reservation management
+- Centralized room and booking management
 - Guest check-in and check-out
 - Payment and billing management
 - Operational reporting and analytics
@@ -127,7 +127,7 @@ The platform should support two levels of administration.
 | Hotel Owner | Complete access to their hotel business |
 | Property Admin | Manage assigned properties |
 | Manager | Manage hotel operations |
-| Receptionist | Reservations and guest check-ins |
+| Receptionist | Bookings and guest check-ins |
 | Accountant | Billing and payment records |
 | Housekeeping Staff | Room cleaning and room status |
 | Custom Role | Permissions configured by tenant admin |
@@ -167,7 +167,7 @@ The product is divided into three major areas:
 5. Hotel Dashboard
 6. Room Status Management
 7. Stay Calendar
-8. Reservations Management
+8. Bookings Management
 9. Guest Check-in / Check-out
 10. Billing & Payments
 11. Users, Roles & Audit Logs
@@ -189,7 +189,7 @@ Provides a quick overview of hotel operations.
 - Today's arrivals
 - Today's departures
 - Currently checked-in guests
-- Upcoming reservations
+- Upcoming bookings
 - Today's collection
 - Outstanding payment balance
 - Occupancy percentage
@@ -210,51 +210,51 @@ Provides a centralized view of all rooms and their current operational status.
 - Search rooms by room number
 - Display room-related information such as capacity and amenities
 
-Room status changes are primarily manual (authorized users clicking a status), **except** two automatic transitions tied directly to check-in/check-out (§4.5): a room is set to Occupied the moment its reservation is checked in, and to Dirty the moment it's checked out (so housekeeping must clean it before it can be marked Available again — it is never auto-set to Available). All other statuses (Clean, Maintenance, and any manual correction) remain authorized-user-only.
+Room status changes are primarily manual (authorized users clicking a status), **except** two automatic transitions tied directly to check-in/check-out (§4.5): a room is set to Occupied the moment its booking is checked in, and to Dirty the moment it's checked out (so housekeeping must clean it before it can be marked Available again — it is never auto-set to Available). All other statuses (Clean, Maintenance, and any manual correction) remain authorized-user-only.
 
 ### 4.3 Stay Calendar
 
 Provides a visual representation of room occupancy across different dates.
 
 - Display rooms against a date-based calendar
-- Show reservation periods using visual booking blocks
-- Display guest names and reservation references
+- Show booking periods using visual booking blocks
+- Display guest names and booking references
 - Identify occupied, available, and blocked periods
 - Navigate between previous and upcoming dates
 - Filter by property, room type, and room
-- Open reservation details by selecting a booking
+- Open booking details by selecting a booking
 - Highlight check-in and check-out dates
 - Prevent conflicting room allocations
 - Support daily, weekly, and monthly views
 
-### 4.4 Reservations Management
+### 4.4 Bookings Management
 
-Manages the complete reservation lifecycle.
+Manages the complete booking lifecycle.
 
-- Create new reservations
+- Create new bookings
 - Capture guest information and contact details
 - Select property, room type, and room
 - Select check-in and check-out dates
-- Support multiple-room reservations
+- Support multiple-room bookings
 - Configure nightly room pricing
-- Calculate total reservation amount
+- Calculate total booking amount
 - Calculate applicable taxes
 - Record advance payments
 - Calculate pending payment balances
-- Manage reservation statuses
-- Display upcoming, checked-in, and historical reservations
-- Maintain reservation modification history
-- Search and filter reservations
-- Cancel reservations with appropriate authorization
+- Manage booking statuses
+- Display upcoming, checked-in, and historical bookings
+- Maintain booking modification history
+- Search and filter bookings
+- Cancel bookings with appropriate authorization
 
-The initial version should focus on manual reservation creation and management, without making booking-source tracking a mandatory field.
+The initial version should focus on manual booking creation and management, without making booking-source tracking a mandatory field.
 
 ### 4.5 Guest Check-in / Check-out
 
 Manages guest arrivals and departures.
 
 - Display today's expected arrivals
-- View reservation and guest information
+- View booking and guest information
 - Verify guest details before check-in
 - Capture guest identification details
 - Assign rooms to guests
@@ -270,7 +270,7 @@ Manages guest arrivals and departures.
 
 Handles hotel financial transactions.
 
-- Generate reservation invoices
+- Generate booking invoices
 - Record advance payments
 - Record partial and full payments
 - Support multiple payment methods
@@ -392,13 +392,13 @@ Visit PMS Platform → Register Business → Create Tenant → Create Owner Acco
 → Configure Rooms → Invite Employees → Start Hotel Operations
 ```
 
-### Workflow 2: Reservation to Checkout
+### Workflow 2: Booking to Checkout
 
 ```
-Create Reservation → Check Room Availability → Select Room → Enter Guest Details
-→ Calculate Pricing and Taxes → Confirm Reservation → Guest Arrives
+Create Booking → Check Room Availability → Select Room → Enter Guest Details
+→ Calculate Pricing and Taxes → Confirm Booking → Guest Arrives
 → Guest Check-in → Guest Stay → Generate Final Invoice → Process Payment
-→ Guest Check-out → Complete Reservation
+→ Guest Check-out → Complete Booking
 ```
 
 ### Workflow 3: Multi-Property User Access
@@ -420,20 +420,20 @@ User Login → Authenticate User → Identify Tenant → Load Assigned Propertie
 | Users | Users can be assigned to multiple properties within their tenant |
 | Authorization | Users cannot access unassigned properties |
 | Room | Room numbers must be unique within a property |
-| Reservation | Checkout date must be after check-in date |
-| Availability | A room cannot have overlapping active reservations |
+| Booking | Checkout date must be after check-in date |
+| Availability | A room cannot have overlapping active bookings |
 | Payments | Payment amount cannot exceed the permitted outstanding balance without an authorized adjustment |
-| Checkout | A reservation cannot be checked out without an appropriate check-in |
+| Checkout | A booking cannot be checked out without an appropriate check-in |
 | Audit | Important financial and operational changes must be logged |
 | Subscription | Tenant access depends on subscription status and applicable grace period |
 
-**Important:** Room availability (is this room bookable for a given date range) must be calculated using reservation dates and room allocation records, never read off the housekeeping status field. The housekeeping status (Available, Occupied, Dirty, Clean, Maintenance) is a separate, mostly-manual operational concept — see the two narrow automatic exceptions in §4.2.
+**Important:** Room availability (is this room bookable for a given date range) must be calculated using booking dates and room allocation records, never read off the housekeeping status field. The housekeeping status (Available, Occupied, Dirty, Clean, Maintenance) is a separate, mostly-manual operational concept — see the two narrow automatic exceptions in §4.2.
 
 ---
 
 ## 8. Database Design
 
-For a multi-tenant PMS, MongoDB is recommended for its flexible document schema and horizontal scalability, enabling fast iteration on tenant and property configurations. Relationships between reservations, payments, room allocations, and tenants will be enforced at the application layer (via Mongoose schemas, references, and transactions) rather than through native relational constraints.
+For a multi-tenant PMS, MongoDB is recommended for its flexible document schema and horizontal scalability, enabling fast iteration on tenant and property configurations. Relationships between bookings, payments, room allocations, and tenants will be enforced at the application layer (via Mongoose schemas, references, and transactions) rather than through native relational constraints.
 
 ### Initial Database Structure
 
@@ -451,8 +451,8 @@ For a multi-tenant PMS, MongoDB is recommended for its flexible document schema 
 | `rooms` | Individual hotel rooms |
 | `room_types` | Room categories |
 | `room_amenities` | Room amenities |
-| `reservations` | Reservation details |
-| `reservation_rooms` | Room allocations |
+| `bookings` | Booking details |
+| `booking_rooms` | Room allocations |
 | `guests` | Guest information |
 | `guest_documents` | Guest identification records |
 | `check_ins` | Check-in records |
@@ -470,10 +470,10 @@ For a multi-tenant PMS, MongoDB is recommended for its flexible document schema 
 - `PROPERTIES` contains `ROOMS`
 - `PROPERTIES` assigns `USERS_PROPERTIES`
 - `ROOM_TYPES` categorizes `ROOMS`
-- `RESERVATIONS` allocates `RESERVATION_ROOMS`
-- `RESERVATIONS` receives `PAYMENTS`
-- `RESERVATIONS` has `CHECK_INS`
-- `RESERVATIONS` generates `INVOICES`
+- `BOOKINGS` allocates `BOOKING_ROOMS`
+- `BOOKINGS` receives `PAYMENTS`
+- `BOOKINGS` has `CHECK_INS`
+- `BOOKINGS` generates `INVOICES`
 - `USERS` generates `AUDIT_LOGS`
 
 Every tenant-owned business table should carry a `tenant_id`. Property-specific records should additionally carry `property_id` where applicable.
@@ -492,7 +492,7 @@ API Layer — Node.js, Express.js
   (Authentication · Validation · Rate Limiting)
           ↓
 Business Logic Layer
-  (Tenant Context · RBAC · Reservation Engine
+  (Tenant Context · RBAC · Booking Engine
    Payment Engine · Subscription Engine · Reporting)
           ↓
 MongoDB
@@ -573,7 +573,7 @@ Background Jobs (Notifications and reports)
 - Hotel dashboard
 - Room Status Management
 - Stay Calendar
-- Reservations
+- Bookings
 - Guest Check-in / Check-out
 
 ### Phase 3 – Financial Management
@@ -614,7 +614,7 @@ Background Jobs (Notifications and reports)
 | Room management | P0 |
 | Room Status | P0 |
 | Stay Calendar | P0 |
-| Reservations | P0 |
+| Bookings | P0 |
 | Guest Check-in / Check-out | P0 |
 | Billing and Payments | P1 |
 | Super Admin | P0 |
@@ -630,7 +630,7 @@ Background Jobs (Notifications and reports)
 | Active Properties | Number of properties using PMS |
 | Monthly Recurring Revenue | Subscription revenue |
 | Occupancy Rate | Percentage of occupied rooms |
-| Reservation Volume | Number of reservations |
+| Booking Volume | Number of bookings |
 | Check-in Completion | Successful check-in operations |
 | Payment Collection | Total payments processed |
 | Tenant Retention | Percentage of retained customers |
@@ -649,7 +649,7 @@ These decisions are finalized and binding for implementation.
 
 4. **Tenant onboarding:** Both self-service registration and manual creation by the Super Admin are supported.
 
-5. **Reservation management:** Manual reservations only for the initial version; no mandatory booking-source tracking.
+5. **Booking management:** Manual bookings only for the initial version; no mandatory booking-source tracking.
 
 6. **Subscription model:** Free trial plus monthly and annual paid plans.
 
@@ -657,6 +657,6 @@ These decisions are finalized and binding for implementation.
 
 ### Architecture Summary
 
-The PMS is built as a multi-tenant SaaS platform from the foundation, with tenant isolation, property-level permissions, and reservation management designed properly from the beginning rather than retrofitted later.
+The PMS is built as a multi-tenant SaaS platform from the foundation, with tenant isolation, property-level permissions, and booking management designed properly from the beginning rather than retrofitted later.
 
 The detailed technical specification follows from these decisions: the complete MongoDB schema is defined in `SCHEMA.md`, and the corresponding ER diagram is available in `ERD.png`. Remaining technical specification work (API endpoints, authentication flow, and backend folder structure for React.js + Node.js) proceeds from this confirmed foundation.

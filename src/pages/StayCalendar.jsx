@@ -11,7 +11,7 @@ export default function StayCalendar() {
       <ComingSoon
         items={[
           "Rooms against a date-based calendar with booking blocks",
-          "Guest names and reservation references on each block",
+          "Guest names and booking references on each block",
           "Occupied, available and blocked periods",
           "Filter by property, room type and room",
           "Daily, weekly and monthly views; conflicting allocations prevented",

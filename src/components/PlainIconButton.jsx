@@ -1,6 +1,6 @@
 // Bare icon, no label — same shape already used inline for the row-level
 // "view/edit" affordance on RoomTypesCard/RoomsCard tables, pulled out here
-// since a third/fourth caller (ReservationsTable's Edit + View) made the
+// since a third/fourth caller (BookingsTable's Edit + View) made the
 // duplication worth centralizing. Tooltip (title/aria-label) carries the
 // label instead of visible text, so several can sit side by side in a
 // dense row without crowding it.
