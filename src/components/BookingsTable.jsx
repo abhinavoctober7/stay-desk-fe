@@ -1,8 +1,10 @@
 import DataTable from "./DataTable"
 import StatusBadge from "./StatusBadge"
 import PlainIconButton from "./PlainIconButton"
+import DueAmount from "./DueAmount"
 import { PencilIcon, EyeIcon } from "./icons"
 import { formatDisplayDate, nightsBetween } from "../lib/date"
+import { summarizeRooms } from "../lib/bookingDisplay"
 
 // Dense spreadsheet-style list — a deliberately different shape from the
 // stacked-card layout it replaces, for scanning many bookings at once
@@ -26,15 +28,7 @@ export default function BookingsTable({ bookings, onRowClick, onEdit, onView }) 
       label: "Room",
       className: "text-tertiary",
       render: (r) => {
-        const roomTypeCounts = new Map()
-        for (const room of r.rooms) {
-          const name = room.roomTypeId?.name ?? "Room"
-          roomTypeCounts.set(name, (roomTypeCounts.get(name) ?? 0) + 1)
-        }
-        const roomLabel = [...roomTypeCounts.entries()]
-          .map(([name, count]) => (count > 1 ? `${name} ×${count}` : name))
-          .join(", ")
-        const roomNumbers = r.rooms.map((room) => room.roomId?.roomNumber).filter(Boolean).join(", ")
+        const { roomLabel, roomNumbers } = summarizeRooms(r.rooms)
         const nights = nightsBetween(r.checkInDate?.slice(0, 10), r.checkOutDate?.slice(0, 10))
         return (
           <>
@@ -62,10 +56,7 @@ export default function BookingsTable({ bookings, onRowClick, onEdit, onView }) 
       key: "due",
       label: "Due",
       align: "right",
-      render: (r) => {
-        const hasDue = r.balanceDue > 0 && r.status !== "cancelled"
-        return <span className={`font-medium ${hasDue ? "text-warning" : "text-muted"}`}>{hasDue ? `₹${r.balanceDue.toLocaleString("en-IN")}` : "—"}</span>
-      },
+      render: (r) => <DueAmount amount={r.balanceDue} suppressed={r.status === "cancelled"} />,
     },
     {
       key: "status",
