@@ -6,13 +6,12 @@ import { formatDisplayDate, nightsBetween } from "../lib/date"
 import { summarizeRooms } from "../lib/bookingDisplay"
 
 // Guest Check-in/Check-out §In-House — currently checked-in bookings
-// (PRD.md §4.5 "display currently checked-in guests"), with stay extension
-// (changeCheckoutDate, "manage guest stay extensions") and checkout
-// (checkOutBooking, "process checkout") actions per row. Checkout isn't
-// restricted to departure day — an early checkout is just a stay-extension
-// in the other direction, same as booking.controller.js's
-// changeCheckoutDate treats the two symmetrically.
-export default function InHouseTable({ bookings, todayIso, onView, onExtend, onCheckOut }) {
+// (PRD.md §4.5 "display currently checked-in guests"), with a checkout
+// (checkOutBooking, "process checkout") action per row. Checkout isn't
+// restricted to departure day — an early checkout just needs no other
+// action here; changeCheckoutDate remains a reachable backend endpoint,
+// just not wired to any UI in this module.
+export default function InHouseTable({ bookings, todayIso, onView, onCheckOut }) {
   const columns = [
     {
       key: "guest",
@@ -79,13 +78,6 @@ export default function InHouseTable({ bookings, todayIso, onView, onExtend, onC
       render: (r) => (
         <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
           <PlainIconButton icon={EyeIcon} label="View booking" onClick={() => onView(r)} />
-          <button
-            type="button"
-            onClick={() => onExtend(r)}
-            className="shrink-0 rounded-lg border border-border-strong px-3.5 py-1.5 text-sm font-semibold text-button-secondary-text transition hover:bg-foreground/5 hover:text-foreground"
-          >
-            Extend Stay
-          </button>
           <button
             type="button"
             onClick={() => onCheckOut(r)}

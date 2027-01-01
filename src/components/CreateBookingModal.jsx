@@ -32,6 +32,7 @@ import {
 } from "../store/apiSlice"
 import { addDays, nightsBetween, toISODate, formatDisplayDate } from "../lib/date"
 import { computePricingPreview, gstRateForNightlyRate } from "../lib/gst"
+import { PAYMENT_METHOD_OPTIONS, PAYMENT_METHOD_LABELS } from "../lib/paymentMethods"
 import { BOOKING_SOURCE_OPTIONS, BOOKING_SOURCE_LABELS } from "../lib/bookingOptions"
 
 // No back-dated bookings — computed once per modal instance rather than on
@@ -227,6 +228,7 @@ export default function CreateBookingModal({
   const [checkInDate, setCheckInDate] = useState(() => booking?.checkInDate?.slice(0, 10) ?? "")
   const [checkOutDate, setCheckOutDate] = useState(() => booking?.checkOutDate?.slice(0, 10) ?? "")
   const [advancePaid, setAdvancePaid] = useState(() => (booking ? String(booking.advancePaid) : ""))
+  const [advancePaymentMethod, setAdvancePaymentMethod] = useState(() => booking?.advancePaymentMethod ?? "cash")
   const [taxInclusive, setTaxInclusive] = useState(() => booking?.taxInclusive ?? false)
 
   const [error, setError] = useState("")
@@ -725,6 +727,7 @@ export default function CreateBookingModal({
       checkOutDate,
       rooms: roomRows.map((row) => ({ roomId: row.roomId, nightlyRate: Number(row.nightlyRate) })),
       advancePaid: advancePaid === "" ? 0 : Number(advancePaid),
+      advancePaymentMethod: advancePaid === "" || Number(advancePaid) <= 0 ? null : advancePaymentMethod,
       taxInclusive,
     }
     if (!isEditing) body.idempotencyKey = idempotencyKeyRef.current
@@ -1114,6 +1117,9 @@ export default function CreateBookingModal({
             <InfoGrid cols={2}>
               <InfoItem label="Tax Inclusive">{taxInclusive ? "Yes" : "No"}</InfoItem>
               <InfoItem label="Advance Paid">₹{(Number(advancePaid) || 0).toLocaleString("en-IN")}</InfoItem>
+              {Number(advancePaid) > 0 && (
+                <InfoItem label="Mode of Payment">{PAYMENT_METHOD_LABELS[advancePaymentMethod] ?? advancePaymentMethod}</InfoItem>
+              )}
             </InfoGrid>
           </>
         ) : (
@@ -1183,24 +1189,31 @@ export default function CreateBookingModal({
                   )}
                 </p>
               </div>
-              <div className="w-40 shrink-0">
-                <CurrencyInput
-                  min="0"
-                  max={totalAmount || undefined}
-                  placeholder="0"
-                  value={advancePaid}
-                  onChange={(e) => {
-                    const raw = e.target.value
-                    if (raw === "") {
-                      setAdvancePaid("")
-                      return
-                    }
-                    const num = Number(raw)
-                    if (!Number.isFinite(num)) return
-                    const capped = totalAmount > 0 ? Math.min(Math.max(num, 0), totalAmount) : Math.max(num, 0)
-                    setAdvancePaid(String(capped))
-                  }}
-                />
+              <div className="flex shrink-0 gap-2">
+                <div className="w-32">
+                  <CurrencyInput
+                    min="0"
+                    max={totalAmount || undefined}
+                    placeholder="0"
+                    value={advancePaid}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      if (raw === "") {
+                        setAdvancePaid("")
+                        return
+                      }
+                      const num = Number(raw)
+                      if (!Number.isFinite(num)) return
+                      const capped = totalAmount > 0 ? Math.min(Math.max(num, 0), totalAmount) : Math.max(num, 0)
+                      setAdvancePaid(String(capped))
+                    }}
+                  />
+                </div>
+                {Number(advancePaid) > 0 && (
+                  <div className="w-36">
+                    <Dropdown value={advancePaymentMethod} onChange={setAdvancePaymentMethod} options={PAYMENT_METHOD_OPTIONS} />
+                  </div>
+                )}
               </div>
             </div>
           </>

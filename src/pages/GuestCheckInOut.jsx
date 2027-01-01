@@ -3,16 +3,18 @@ import Card from "../components/Card"
 import SegmentedTabs from "../components/SegmentedTabs"
 import ArrivalsTable from "../components/ArrivalsTable"
 import InHouseTable from "../components/InHouseTable"
-import ExtendStayModal from "../components/ExtendStayModal"
 import BookingDetailModal from "../components/BookingDetailModal"
+import CancelBookingModal from "../components/CancelBookingModal"
+import CheckOutModal from "../components/CheckOutModal"
 import ConfirmDialog from "../components/ConfirmDialog"
 import ErrorMessage from "../components/ErrorMessage"
 import Skeleton from "../components/Skeleton"
 import { TextInput } from "../components/FormControls"
 import {
   useListBookingsQuery,
+  useGetPropertyQuery,
   useCheckInBookingMutation,
-  useCheckOutBookingMutation,
+  useMarkNoShowMutation,
 } from "../store/apiSlice"
 import { useProperty } from "../lib/PropertyContext"
 import { toISODate, formatDisplayDate, nightsBetween } from "../lib/date"
@@ -69,10 +71,18 @@ export default function GuestCheckInOut() {
   const [search, setSearch] = useState("")
   const [checkingIn, setCheckingIn] = useState(null)
   const [checkingOut, setCheckingOut] = useState(null)
-  const [extending, setExtending] = useState(null)
   const [viewingBookingId, setViewingBookingId] = useState(null)
+  const [cancelling, setCancelling] = useState(null)
+  const [markingNoShow, setMarkingNoShow] = useState(null)
 
   const todayIso = toISODate(new Date())
+
+  // Gates Arrivals' Check In/No Show split to the property's own published
+  // check-in/checkout times (ArrivalsTable) — not shown as page copy
+  // anywhere, purely a functional read.
+  const { data: propertyData } = useGetPropertyQuery(selectedId, { skip: !selectedId })
+  const checkInTime = propertyData?.property?.checkInTime
+  const checkOutTime = propertyData?.property?.checkOutTime
 
   // Arrivals: confirmed bookings whose check-in date has arrived or already
   // passed — `to: todayIso` with no `from` makes listBookings' overlap
@@ -88,8 +98,7 @@ export default function GuestCheckInOut() {
     { skip: !selectedId }
   )
   // In-House: every currently checked-in booking, regardless of departure
-  // date — checkout isn't restricted to the scheduled day (early checkout is
-  // just an extension in the other direction).
+  // date — checkout isn't restricted to the scheduled day.
   const {
     data: inHouseData,
     isLoading: loadingInHouse,
@@ -97,11 +106,13 @@ export default function GuestCheckInOut() {
   } = useListBookingsQuery({ propertyId: selectedId, status: "checked_in", limit: LIST_LIMIT }, { skip: !selectedId })
 
   const [checkInBooking, { isLoading: checkInSubmitting }] = useCheckInBookingMutation()
-  const [checkOutBooking, { isLoading: checkOutSubmitting }] = useCheckOutBookingMutation()
+  const [markNoShow, { isLoading: noShowSubmitting }] = useMarkNoShowMutation()
 
   const arrivals = useMemo(() => {
     const list = arrivalsData?.bookings ?? []
-    return list.filter((b) => matchesSearch(b, search)).sort((a, b) => a.checkInDate.localeCompare(b.checkInDate))
+    // Latest check-in date first — today's arrivals lead, oldest overdue
+    // ones trail at the bottom, not the other way around.
+    return list.filter((b) => matchesSearch(b, search)).sort((a, b) => b.checkInDate.localeCompare(a.checkInDate))
   }, [arrivalsData, search])
 
   const inHouse = useMemo(() => {
@@ -136,14 +147,14 @@ export default function GuestCheckInOut() {
     }
   }
 
-  const handleCheckOut = async () => {
-    const booking = checkingOut
+  const handleMarkNoShow = async () => {
+    const booking = markingNoShow
     try {
-      await checkOutBooking(booking._id).unwrap()
+      await markNoShow(booking._id).unwrap()
     } catch {
       // handled by toastMiddleware
     } finally {
-      setCheckingOut(null)
+      setMarkingNoShow(null)
     }
   }
 
@@ -186,8 +197,12 @@ export default function GuestCheckInOut() {
             <ArrivalsTable
               bookings={arrivals}
               todayIso={todayIso}
+              checkInTime={checkInTime}
+              checkOutTime={checkOutTime}
               onView={(r) => setViewingBookingId(r._id)}
               onCheckIn={setCheckingIn}
+              onCancel={setCancelling}
+              onNoShow={setMarkingNoShow}
             />
           )
         ) : inHouse.length === 0 ? (
@@ -197,7 +212,6 @@ export default function GuestCheckInOut() {
             bookings={inHouse}
             todayIso={todayIso}
             onView={(r) => setViewingBookingId(r._id)}
-            onExtend={setExtending}
             onCheckOut={setCheckingOut}
           />
         )}
@@ -220,28 +234,27 @@ export default function GuestCheckInOut() {
           loading={checkInSubmitting}
           onConfirm={handleCheckIn}
           onCancel={() => setCheckingIn(null)}
+          maxWidth="max-w-md"
         />
       )}
 
-      {checkingOut && (
+      {checkingOut && <CheckOutModal bookingId={checkingOut._id} onClose={() => setCheckingOut(null)} />}
+
+      {cancelling && <CancelBookingModal booking={cancelling} onClose={() => setCancelling(null)} />}
+
+      {markingNoShow && (
         <ConfirmDialog
-          title="Check Out Guest"
-          message={`Check out ${checkingOut.guestId?.name ?? "this guest"} from Room ${
-            summarizeRooms(checkingOut.rooms).roomNumbers || "—"
-          }. ${
-            checkingOut.balanceDue > 0
-              ? `Balance due: ₹${checkingOut.balanceDue.toLocaleString("en-IN")} — the guest will still be checked out.`
-              : "No balance due."
-          }`}
-          confirmLabel="Check Out"
-          danger={false}
-          loading={checkOutSubmitting}
-          onConfirm={handleCheckOut}
-          onCancel={() => setCheckingOut(null)}
+          title="Mark No-Show"
+          message={`Mark ${markingNoShow.guestId?.name ?? "this guest"}'s booking (${markingNoShow.bookingCode}) as a no-show? This frees up Room ${
+            summarizeRooms(markingNoShow.rooms).roomNumbers || "—"
+          } and can't be undone.`}
+          confirmLabel="Mark No-Show"
+          loading={noShowSubmitting}
+          onConfirm={handleMarkNoShow}
+          onCancel={() => setMarkingNoShow(null)}
+          maxWidth="max-w-md"
         />
       )}
-
-      {extending && <ExtendStayModal booking={extending} onClose={() => setExtending(null)} />}
     </>
   )
 }

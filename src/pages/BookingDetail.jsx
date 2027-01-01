@@ -9,6 +9,8 @@ import Skeleton from "../components/Skeleton"
 import TransferRoomModal from "../components/TransferRoomModal"
 import CreateBookingModal from "../components/CreateBookingModal"
 import PaymentSummary from "../components/PaymentSummary"
+import CancellationNote from "../components/CancellationNote"
+import SegmentedTabs from "../components/SegmentedTabs"
 import { TextArea } from "../components/FormControls"
 import { ChevronLeftIcon } from "../components/icons"
 import {
@@ -74,6 +76,7 @@ export default function BookingDetail() {
   const [isEditing, setIsEditing] = useState(() => Boolean(location.state?.edit))
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState("")
+  const [refunded, setRefunded] = useState(false)
   const [error, setError] = useState("")
   const [transferringRoom, setTransferringRoom] = useState(null)
   const [cancelBooking, { isLoading: isCancelSubmitting }] = useCancelBookingMutation()
@@ -111,10 +114,12 @@ export default function BookingDetail() {
     }
   }
 
+  const hasAdvance = booking.advancePaid > 0
+
   const handleCancel = async () => {
     setError("")
     try {
-      await cancelBooking({ id: booking._id, reason: reason.trim() || null }).unwrap()
+      await cancelBooking({ id: booking._id, reason: reason.trim() || null, refunded: hasAdvance ? refunded : null }).unwrap()
       setCancelling(false)
       setReason("")
     } catch (err) {
@@ -187,9 +192,7 @@ export default function BookingDetail() {
 
           {!isEditing && <PaymentSummary booking={booking} />}
 
-          {!isEditing && booking.status === "cancelled" && booking.cancellationReason && (
-            <p className="text-sm text-danger">Cancelled: {booking.cancellationReason}</p>
-          )}
+          {!isEditing && <CancellationNote booking={booking} />}
 
           {!isEditing && !cancelling && error && <ErrorMessage message={error} />}
 
@@ -214,6 +217,19 @@ export default function BookingDetail() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
+                  {hasAdvance && (
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3.5 py-2.5 text-sm">
+                      <span className="text-foreground">Refund ₹{booking.advancePaid.toLocaleString("en-IN")} advance?</span>
+                      <SegmentedTabs
+                        value={refunded ? "yes" : "no"}
+                        onChange={(v) => setRefunded(v === "yes")}
+                        tabs={[
+                          { value: "no", label: "No" },
+                          { value: "yes", label: "Yes" },
+                        ]}
+                      />
+                    </div>
+                  )}
                   <TextArea
                     rows={2}
                     placeholder="Reason for cancellation (optional)"

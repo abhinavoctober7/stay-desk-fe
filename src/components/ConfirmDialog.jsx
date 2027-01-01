@@ -14,9 +14,10 @@ export default function ConfirmDialog({
   onCancel,
   loading = false,
   danger = true,
+  maxWidth = "max-w-sm",
 }) {
   return (
-    <Modal title={title} onClose={onCancel} maxWidth="max-w-sm">
+    <Modal title={title} onClose={onCancel} maxWidth={maxWidth}>
       <div className="flex flex-col gap-4">
         {message && <p className="text-sm text-tertiary">{message}</p>}
         <div className="flex gap-3">

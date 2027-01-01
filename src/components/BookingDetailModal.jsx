@@ -1,6 +1,7 @@
 import Modal from "./Modal"
 import StatusBadge from "./StatusBadge"
 import PaymentSummary from "./PaymentSummary"
+import CancellationNote from "./CancellationNote"
 import CreateBookingModal from "./CreateBookingModal"
 import Skeleton from "./Skeleton"
 import ErrorMessage from "./ErrorMessage"
@@ -51,9 +52,7 @@ export default function BookingDetailModal({ bookingId, onClose }) {
 
           <PaymentSummary booking={booking} />
 
-          {booking.status === "cancelled" && booking.cancellationReason && (
-            <p className="text-sm text-danger">Cancelled: {booking.cancellationReason}</p>
-          )}
+          <CancellationNote booking={booking} />
         </div>
       )}
     </Modal>

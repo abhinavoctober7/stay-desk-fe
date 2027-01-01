@@ -254,7 +254,7 @@ export const apiSlice = createApi({
       ],
     }),
     cancelBooking: builder.mutation({
-      query: ({ id, reason }) => ({ url: `/api/bookings/${id}/cancel`, method: "PATCH", body: { reason } }),
+      query: ({ id, reason, refunded }) => ({ url: `/api/bookings/${id}/cancel`, method: "PATCH", body: { reason, refunded } }),
       invalidatesTags: (result, error, { id }) => [
         { type: "Booking", id },
         { type: "Booking", id: "LIST" },

@@ -1,14 +1,8 @@
+import { PAYMENT_METHOD_LABELS } from "../lib/paymentMethods"
+
 function formatDateTime(value) {
   if (!value) return null
   return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
-}
-
-const PAYMENT_METHOD_LABELS = {
-  cash: "Cash",
-  upi: "UPI",
-  card: "Card",
-  bank_transfer: "Bank Transfer",
-  other: "Other",
 }
 
 // Read-only payment ledger — room charges, GST split, any charges/discounts,
@@ -71,9 +65,18 @@ export default function PaymentSummary({ booking }) {
         <span>₹{booking.balanceDue.toLocaleString("en-IN")}</span>
       </div>
 
-      {payments.length > 0 && (
+      {(booking.advancePaid > 0 || payments.length > 0) && (
         <div className="mt-1 flex flex-col gap-1 border-t border-border pt-1.5">
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Payments</p>
+          {booking.advancePaid > 0 && (
+            <div className="flex justify-between gap-3 text-xs text-tertiary">
+              <span className="truncate">
+                Advance Payment
+                {booking.advancePaymentMethod ? ` · ${PAYMENT_METHOD_LABELS[booking.advancePaymentMethod] ?? booking.advancePaymentMethod}` : ""}
+              </span>
+              <span className="shrink-0">₹{booking.advancePaid.toLocaleString("en-IN")}</span>
+            </div>
+          )}
           {payments.map((payment, i) => (
             <div key={i} className="flex justify-between gap-3 text-xs text-tertiary">
               <span className="truncate">

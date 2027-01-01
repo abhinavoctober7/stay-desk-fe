@@ -17,3 +17,20 @@ export function timeOptions(stepMinutes = 30) {
   }
   return options
 }
+
+// "14:00" -> "02:00 PM" — for displaying a single stored HH:MM value (e.g.
+// a property's configured check-in time) rather than a Dropdown's options.
+export function formatTime12h(hhmm) {
+  if (!hhmm) return null
+  const [hour, minute] = hhmm.split(":").map(Number)
+  return formatLabel(hour, minute)
+}
+
+// "HH:MM" for right now, in the same zero-padded 24-hour shape stored
+// values use — lets a time-of-day gate (e.g. "has check-in time passed
+// today?") compare two HH:MM strings lexically instead of juggling Date
+// objects across a day boundary.
+export function currentTimeHHMM() {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
+}
